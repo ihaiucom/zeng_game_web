@@ -10,6 +10,31 @@ export type Category = 'fruit' | 'veg' | 'animal'
 export const categories: Record<Category, string> = { fruit: '水果', veg: '蔬菜', animal: '动物' }
 export const pageSize = 6
 
+// Use the same fact for the subtitle and the spoken description. Override it
+// only when the footage shows a different activity from the illustration.
+export const realMovieFacts: Partial<Record<string, string>> = {
+  rabbit: '小兔竖着长耳朵，小嘴一动一动地吃草。',
+  horse: '小马低下头，在草地上慢慢吃草。',
+  goose: '大鹅伸长脖子，张开嘴巴，嘎嘎叫。',
+  squirrel: '松鼠用两只前爪抱着苹果，一口一口地啃。',
+  mouse: '小老鼠动动长胡子，在草丛里找吃的。',
+  bear: '棕熊低着头，一边走，一边用鼻子闻。',
+  monkey: '猴子的小手很灵巧，拿着玉米慢慢吃。',
+  elephant: '大象把长鼻子伸进水里，吸了水，再卷起来。',
+  kangaroo: '袋鼠的尾巴又粗又长，能帮它保持平衡。',
+  leopard: '花豹身上有一朵朵花斑，走进草丛就很难看见了。',
+  gorilla: '大猩猩用手抓住树枝，慢慢地嚼。',
+  polar: '北极熊披着厚厚的白毛，趴在石头上休息。',
+  dolphin: '海豚和伙伴们一起游，身后留下一串串白色的水花。',
+  shark: '鲨鱼左右摆动尾巴，贴着海底往前游。',
+  owl: '猫头鹰睁着圆圆的大眼睛，转过头来看一看。',
+  magpie: '喜鹊穿着黑白衣，拖着长尾巴，在草地上找吃的。',
+  eagle: '老鹰站在高高的树枝上，转着头往远处看。',
+  frog: '小青蛙一叫，喉咙下面就鼓起一个小气球。',
+  chameleon: '变色龙转动眼睛，两只眼睛能看向不同的地方。',
+  ant: '小蚂蚁举着黄色的花瓣，一只跟着一只往前走。',
+}
+
 // Each group of six matches a page of the art, in reading order.
 function food(name: string, fact: string): Picture {
   return { name, fact }

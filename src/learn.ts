@@ -1,5 +1,12 @@
 import { animalPlayer } from './animal-player'
-import { categories, pageSize, pictures, type Category, type Picture } from './picture-book'
+import {
+  categories,
+  pageSize,
+  pictures,
+  realMovieFacts,
+  type Category,
+  type Picture,
+} from './picture-book'
 import { narrator } from './learn-audio'
 import { isChildVoice, referenceName, speakerLabel, type Voice } from './learn-clips'
 import styles from './learn.css?inline'
@@ -353,7 +360,9 @@ export function pictureGame(options: Options, sound: () => boolean) {
     pause()
     const animals = pictures.animal
     movieIndex = (position + animals.length) % animals.length
-    const item = animals[movieIndex]
+    const card = animals[movieIndex]
+    const fact = real && realMovieFacts[card.movie!]
+    const item = fact ? { ...card, fact } : card
     markSeen(item)
     play.hidden = true
     stage.hidden = false

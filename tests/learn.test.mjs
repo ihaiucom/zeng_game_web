@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { createHash, webcrypto } from 'node:crypto'
-import { pictures, pageSize } from '../src/picture-book.ts'
+import { pictures, pageSize, realMovieFacts } from '../src/picture-book.ts'
 import { names as scenes } from '../src/animal-scenes.js'
 import {
   appleSample,
@@ -78,6 +78,15 @@ test('Mandarin prefers natural mainland voices and works offline without a netwo
     mandarinVoices(voices, false).map((v) => v.name),
     ['Ting-Ting', 'Huihui'],
   )
+})
+
+test('footage-specific facts match real animals and never conflict with recorded descriptions', () => {
+  for (const [id, fact] of Object.entries(realMovieFacts)) {
+    const card = pictures.animal.find((animal) => animal.movie === id)
+    assert.ok(card && fact.length > 8, id)
+    assert.notEqual(fact, card.fact)
+    assert.ok(!clips[card.name]?.fact, card.name)
+  }
 })
 
 test('each animal has separate silent fast-start videos for both styles and a source credit', () => {

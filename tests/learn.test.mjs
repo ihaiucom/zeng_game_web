@@ -79,6 +79,23 @@ test('Mandarin prefers natural mainland voices and works offline without a netwo
   )
 })
 
+test('each animal has a distinct fast-start video, other cards have none', () => {
+  const ids = new Set()
+  const hashes = new Set()
+  for (const { movie, name } of pictures.animal) {
+    assert.match(movie, /^[a-z]+$/)
+    const data = readFileSync('public/art/learn/movies/' + movie + '.mp4')
+    assert.equal(data.toString('ascii', 4, 8), 'ftyp', name)
+    assert.ok(data.indexOf('moov') > 0 && data.indexOf('moov') < data.indexOf('mdat'), name)
+    assert.ok(data.includes('avc1'), name)
+    ids.add(movie)
+    hashes.add(createHash('sha256').update(data).digest('hex'))
+  }
+  assert.equal(ids.size, pictures.animal.length)
+  assert.equal(hashes.size, pictures.animal.length)
+  for (const card of [...pictures.fruit, ...pictures.veg]) assert.equal(card.movie, undefined)
+})
+
 test('only the baby voice on the apple card uses the offline audition', () => {
   for (const voice of ['mandarin', 'soft', 'baby']) {
     for (const { name } of Object.values(pictures).flat()) {

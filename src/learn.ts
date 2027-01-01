@@ -31,12 +31,19 @@ export function learnOptions(audio: HTMLInputElement) {
   const cache = document.querySelector<HTMLButtonElement>('#save-style')!
   const info = document.getElementById('save-info')!
   const savedVoice = saved('voice')
+  const canSpeak = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance)
   const speaker = document.querySelector<HTMLSelectElement>('#speaker')!
   const voice = narrator(
-    savedVoice === 'soft' || savedVoice === 'baby' ? savedVoice : 'mandarin',
+    savedVoice === 'baby' ? 'baby' : savedVoice === 'soft' || !canSpeak ? 'soft' : 'mandarin',
     () => speaker.value,
   )
   const choices = document.querySelectorAll<HTMLButtonElement>('[data-voice]')
+  function lockChoices(saving: boolean) {
+    choices.forEach((button) => {
+      button.disabled = saving || (!canSpeak && button.dataset.voice === 'mandarin')
+    })
+  }
+  lockChoices(false)
   const preview = document.querySelector<HTMLButtonElement>('#voice-preview')!
   const previewLabel = preview.querySelector('span')!
   const voiceInfo = document.getElementById('voice-info')!
@@ -67,11 +74,13 @@ export function learnOptions(audio: HTMLInputElement) {
     if (!audio.checked && previewing) return stopPreview()
     listSpeakers()
     preview.disabled = !audio.checked
-    voiceInfo.textContent = !audio.checked
-      ? '开启游戏音效后可以试听。'
-      : voice.selected === 'mandarin'
-        ? '离线朗读需安装本地普通话语音。'
-        : '未配音的内容使用设备普通话朗读。'
+    if (!audio.checked) voiceInfo.textContent = '开启游戏音效后可以试听。'
+    else if (!canSpeak) voiceInfo.textContent = '浏览器不支持朗读，仅播放预制配音。'
+    else
+      voiceInfo.textContent =
+        voice.selected === 'mandarin'
+          ? '离线朗读需安装本地普通话语音。'
+          : '未配音的内容使用设备普通话朗读。'
     choices.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.voice === voice.selected)),
     )
@@ -125,7 +134,7 @@ export function learnOptions(audio: HTMLInputElement) {
   status()
   cache.onclick = async () => {
     cache.disabled = options.real.disabled = true
-    choices.forEach((button) => (button.disabled = true))
+    lockChoices(true)
     info.textContent = '正在准备离线缓存…'
     const channel = new MessageChannel()
     void navigator.storage?.persist?.().catch(() => {})
@@ -134,7 +143,7 @@ export function learnOptions(audio: HTMLInputElement) {
       clearTimeout(timer)
       channel.port1.close()
       cache.disabled = options.real.disabled = false
-      choices.forEach((button) => (button.disabled = false))
+      lockChoices(false)
       info.textContent = success
         ? '全部图卡和所选声音已缓存，可离线打开。'
         : '未能缓存全部图卡，请联网后重试。'
@@ -164,7 +173,7 @@ export function learnOptions(audio: HTMLInputElement) {
       done(false)
     }
   }
-  return { ...options, voice, stopPreview, syncSound }
+  return { ...options, voice, canSpeak, stopPreview, syncSound }
 }
 
 const icons = {
@@ -287,8 +296,10 @@ export function pictureGame(options: Options, sound: () => boolean) {
           move()
         }
         if (state === 'end' || state === 'silent') button.classList.remove('talking')
-        if (state === 'silent')
-          note((options.facts.checked ? item.fact : item.name) + ' 请检查设备普通话语音。')
+        if (state === 'silent') {
+          const hint = options.canSpeak ? '请检查设备普通话语音。' : '此浏览器仅能播放预制配音。'
+          note((options.facts.checked ? item.fact : item.name) + ' ' + hint)
+        }
       },
     )
   }

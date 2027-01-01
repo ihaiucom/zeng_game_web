@@ -429,6 +429,32 @@ dialog::backdrop {
   background: #0d073e9c;
   backdrop-filter: blur(7px);
 }
+.settings-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+#panel .settings-heading h2 {
+  margin: 0;
+}
+#update-game {
+  flex-direction: column;
+  width: auto;
+  margin: 0;
+  min-height: 36px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  color: #583cb0;
+  font-size: 13px;
+  line-height: 1.15;
+  gap: 2px;
+}
+#update-game small {
+  font: 10px monospace;
+  color: #615d7c;
+}
 h2 {
   margin: 0 0 14px;
 }

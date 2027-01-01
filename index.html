@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-release="dev">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -194,7 +194,12 @@
     </section>
     <dialog aria-labelledby="panelTitle" id="panel">
       <form method="dialog">
-        <h2 id="panelTitle">家长设置</h2>
+        <div class="settings-heading">
+          <h2 id="panelTitle">家长设置</h2>
+          <button type="button" id="update-game" hidden>
+            <span aria-live="polite">检查更新</span><small></small>
+          </button>
+        </div>
         <label>游戏音效<input id="audio" type="checkbox" role="switch" /></label>
         <label>柔和护眼模式<input id="soft-light" type="checkbox" role="switch" /></label>
         <label id="fullRow">全屏游戏<input id="full" type="checkbox" role="switch" /></label>

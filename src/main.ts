@@ -9,6 +9,7 @@ import { seaSound, type SeaSound } from './sea-audio'
 import { loadArt, meter } from './load'
 import { chime } from './music'
 import { pictureGame, learnOptions } from './learn'
+import { watchUpdates } from './updates'
 import style from './style.css?inline'
 
 // One external request for both script and styles. The inline boot screen stays
@@ -497,9 +498,5 @@ function openFromLink() {
 openFromLink()
 window.addEventListener('hashchange', openFromLink)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker
-    .register('./sw.js')
-    .then(() => navigator.serviceWorker.ready)
-    .then((reg) => reg.active?.postMessage({ type: 'prepare-games' }))
-    .catch(() => {})
+  watchUpdates(document.querySelector<HTMLButtonElement>('#update-game')!)
 }

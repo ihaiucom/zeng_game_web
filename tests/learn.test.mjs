@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { createHash, webcrypto } from 'node:crypto'
 import { pictures, pageSize } from '../src/picture-book.ts'
 import { clips, recording, mandarinVoices } from '../src/learn-clips.ts'
 
@@ -84,18 +85,36 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     baby = 'art/learn/audio/baby/apple.mp3',
     effect = 'art/learn/audio/effects/cat.mp3'
   const manifest = ['index.html', 'art/learn/garden.webp', soft, baby, effect, fruit, real]
+  let activated = false
+  let stale = true
+  const digest = (file) =>
+    createHash('sha256')
+      .update(scope + file)
+      .digest('hex')
+      .slice(0, 20)
   runInNewContext(readFileSync('src/offline-worker.js', 'utf8'), {
     Response,
+    crypto: webcrypto,
+    release: 'v2',
     self: {
+      location: { href: scope + 'sw.js?v=v2' },
+      skipWaiting() {
+        activated = true
+      },
       registration: { scope },
       addEventListener(event, handler) {
         handlers[event] = handler
       },
     },
-    revisions: Object.fromEntries(manifest.map((file) => [file, 'rev'])),
+    revisions: Object.fromEntries(manifest.map((file) => [file, digest(file)])),
     caches: { open: async () => cache },
     URL,
     fetch: async (url) => {
+      if (url.pathname.endsWith('index.html')) {
+        assert.equal(url.searchParams.get('v'), digest('index.html'))
+        if (stale) return new Response('obsolete page')
+        url.search = ''
+      }
       calls.push(url.href)
       return new Response(url.href)
     },
@@ -105,7 +124,12 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     task = promise
   }
   handlers.install({ waitUntil })
+  await assert.rejects(task, /Inconsistent release/)
+  assert.equal(activated, false)
+  stale = false
+  handlers.install({ waitUntil })
   await task
+  assert.equal(activated, true)
   assert.deepEqual(
     calls,
     manifest.slice(0, 1).map((s) => scope + s),

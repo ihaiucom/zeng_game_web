@@ -5,14 +5,23 @@ const files = Object.keys(revisions)
 const key = (file) => base + file + '?v=' + revisions[file]
 const inflight = new Map()
 
+async function verifyShell(file, response) {
+  const bytes = await response.clone().arrayBuffer()
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  const digest = Array.from(hash.slice(0, 10), (b) => b.toString(16).padStart(2, '0')).join('')
+  if (digest !== revisions[file]) throw Error('Inconsistent release: ' + file)
+}
+
 function version(file) {
   if (!inflight.has(file)) {
     const job = (async () => {
       const cache = await caches.open(store)
       const hit = await cache.match(key(file))
       if (hit) return hit
-      const response = await fetch(new URL(file, base), { cache: 'no-cache' })
+      const shell = !file.startsWith('art/')
+      const response = await fetch(new URL(shell ? key(file) : file, base), { cache: 'no-cache' })
       if (!response.ok || response.redirected) throw Error(file)
+      if (shell) await verifyShell(file, response)
       await cache.put(key(file), response.clone())
       return response
     })().finally(() => inflight.delete(file))
@@ -61,7 +70,14 @@ async function save(files, progress) {
 // Install a complete shell before a new release takes over. Neither set of
 // picture-book pages is requested by the installer.
 self.addEventListener('install', (event) => {
-  event.waitUntil(save(files.filter((file) => !file.startsWith('art/'))))
+  event.waitUntil(
+    (async () => {
+      const requested = new URL(self.location.href).searchParams.get('v')
+      if (requested && requested !== release) throw Error('Stale worker')
+      await save(files.filter((file) => !file.startsWith('art/')))
+      await self.skipWaiting()
+    })(),
+  )
 })
 self.addEventListener('activate', (event) => {
   event.waitUntil(

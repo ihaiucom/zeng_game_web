@@ -373,7 +373,8 @@ function releaseAll() {
 function settings() {
   releaseAll()
   el('hint').hidden = true
-  el('learn-options').hidden = Boolean(current && !book)
+  el('learn-options').hidden = !book
+  el('panelTitle').textContent = book ? '宝宝识物设置' : '家长设置'
   el('engine').textContent =
     current?.make && screen ? `${current.name} · ${screen.renderer.name}` : ''
   el('homeBtn').hidden = !current

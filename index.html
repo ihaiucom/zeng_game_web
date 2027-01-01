@@ -199,9 +199,13 @@
         <label>柔和护眼模式<input id="soft-light" type="checkbox" role="switch" /></label>
         <label id="fullRow">全屏游戏<input id="full" type="checkbox" role="switch" /></label>
         <div id="learn-options" hidden>
-          <strong>朗读音色</strong>
+          <div class="voice-heading">
+            <strong>朗读音色</strong>
+            <select id="speaker" aria-label="选择设备普通话语音" hidden></select>
+          </div>
           <div class="book-voices" role="group" aria-label="朗读音色">
-            <button type="button" data-voice="soft" aria-pressed="true">温柔女声</button>
+            <button type="button" data-voice="mandarin" aria-pressed="true">标准普通话</button>
+            <button type="button" data-voice="soft" aria-pressed="false">温柔女声</button>
             <button type="button" data-voice="baby" aria-pressed="false">宝宝音</button>
             <button type="button" id="voice-preview"><svg aria-hidden="true"><use href="#vol"/></svg><span>试听</span></button>
           </div>

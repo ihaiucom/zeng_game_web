@@ -31,18 +31,47 @@ export function learnOptions(audio: HTMLInputElement) {
   const cache = document.querySelector<HTMLButtonElement>('#save-style')!
   const info = document.getElementById('save-info')!
   const savedVoice = saved('voice')
-  const voice = narrator(savedVoice === 'baby' ? 'baby' : 'soft')
+  const speaker = document.querySelector<HTMLSelectElement>('#speaker')!
+  const voice = narrator(
+    savedVoice === 'soft' || savedVoice === 'baby' ? savedVoice : 'mandarin',
+    () => speaker.value,
+  )
   const choices = document.querySelectorAll<HTMLButtonElement>('[data-voice]')
   const preview = document.querySelector<HTMLButtonElement>('#voice-preview')!
   const previewLabel = preview.querySelector('span')!
   const voiceInfo = document.getElementById('voice-info')!
   let previewing = false
+  function listSpeakers() {
+    const list = voice.voices()
+    speaker.hidden = voice.selected !== 'mandarin' || list.length < 2
+    if (speaker.hidden) return
+    const shortName = (v: SpeechSynthesisVoice) =>
+      v.name.replace(/^Microsoft /, '').replace(/ - Chinese .*/i, '')
+    const preferred = saved('speaker')
+    speaker.replaceChildren(new Option('自动 · ' + shortName(list[0]), ''))
+    for (const v of list) {
+      const id = v.voiceURI || v.name
+      speaker.add(
+        new Option(shortName(v) + (v.localService ? '' : '（联网）'), id, false, id === preferred),
+      )
+    }
+  }
+  speaker.onchange = () => {
+    remember('speaker', speaker.value)
+    stopPreview()
+  }
+  window.speechSynthesis?.addEventListener?.('voiceschanged', listSpeakers)
+  window.addEventListener('online', listSpeakers)
+  window.addEventListener('offline', listSpeakers)
   function syncSound(): void {
     if (!audio.checked && previewing) return stopPreview()
+    listSpeakers()
     preview.disabled = !audio.checked
     voiceInfo.textContent = !audio.checked
       ? '开启游戏音效后可以试听。'
-      : '未配音的内容使用设备普通话朗读。'
+      : voice.selected === 'mandarin'
+        ? '离线朗读需安装本地普通话语音。'
+        : '未配音的内容使用设备普通话朗读。'
     choices.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.voice === voice.selected)),
     )
@@ -67,7 +96,11 @@ export function learnOptions(audio: HTMLInputElement) {
     })
   }
   const status = () => {
-    info.textContent = cache.hidden ? '' : '离线保存所选画风、配音和动物音效。'
+    info.textContent = cache.hidden
+      ? ''
+      : voice.selected === 'mandarin'
+        ? '离线保存所选画风和动物音效。'
+        : '离线保存所选画风、配音和动物音效。'
     cache.textContent = options.real.checked ? '缓存全部实物图' : '缓存全部插画'
   }
   choices.forEach((button) => {

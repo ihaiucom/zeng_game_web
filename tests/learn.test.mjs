@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { pictures, pageSize } from '../src/picture-book.ts'
-import { clips, recording } from '../src/learn-clips.ts'
+import { clips, recording, mandarinVoices } from '../src/learn-clips.ts'
 
 test('each picture has a fact, matching art in both styles and an effect for each animal', () => {
   const names = new Set()
@@ -34,6 +34,7 @@ test('each picture has a fact, matching art in both styles and an effect for eac
   assert.equal(Object.keys(clips).length, 17)
   for (const [name, clip] of Object.entries(clips)) {
     assert.ok(names.has(name))
+    assert.equal(recording('mandarin', name), undefined)
     for (const voice of ['soft', 'baby']) {
       for (const part of [0, 1, 2, 'fact']) {
         const url = recording(voice, name, part)
@@ -47,6 +48,25 @@ test('each picture has a fact, matching art in both styles and an effect for eac
         assert.equal(new Set([0, 1, 2].map((i) => recording(voice, name, i))).size, 3)
     }
   }
+})
+
+test('Mandarin prefers natural mainland voices and works offline without a network voice', () => {
+  const cn = (name, localService = true, lang = 'zh-CN') => ({ name, localService, lang })
+  const voices = [
+    cn('Mei-Jia', true, 'zh-TW'),
+    cn('Huihui'),
+    cn('Ting-Ting', true, 'zh_Hans_CN'),
+    cn('Xiaoxiao Natural', false),
+    cn('Natural', true, 'zh-HK'),
+  ]
+  assert.deepEqual(
+    mandarinVoices(voices, true).map((v) => v.name),
+    ['Xiaoxiao Natural', 'Ting-Ting', 'Huihui'],
+  )
+  assert.deepEqual(
+    mandarinVoices(voices, false).map((v) => v.name),
+    ['Ting-Ting', 'Huihui'],
+  )
 })
 
 test('offline shell serves deep links in a subdirectory and saves only the selected style', async () => {

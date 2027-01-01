@@ -45,7 +45,25 @@
 #learn-options strong {
   display: block;
   color: #7056bf;
-  margin-bottom: 7px;
+}
+.voice-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+#speaker {
+  max-width: 70%;
+  height: 36px;
+  min-width: 0;
+  padding: 0 6px;
+  color: #52389d;
+  border: 1px solid #dcd3f6;
+  border-radius: 12px;
+  background: white;
+  text-overflow: ellipsis;
+  font: inherit;
 }
 #learn-options label {
   padding: 7px 0;
@@ -53,7 +71,7 @@
 }
 .book-voices {
   display: grid;
-  grid-template-columns: 1.18fr 1fr 1fr;
+  grid-template-columns: 1.32fr 1.1fr 0.95fr 1fr;
   gap: 4px;
   align-items: center;
   margin-bottom: 6px;
@@ -762,7 +780,10 @@
   #panel label {
     padding: 4px 0;
   }
-  #learn-options strong {
+  #speaker {
+    height: 31px;
+  }
+  .voice-heading:has(#speaker[hidden]) {
     display: none;
   }
   .book-index {

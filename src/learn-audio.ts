@@ -1,16 +1,16 @@
-import { recording, type Voice } from './learn-clips'
+import { mandarinVoices, recording, type Voice } from './learn-clips'
 import type { Picture } from './picture-book'
 
 type State = 'name' | 'loading' | 'effect' | 'fact' | 'silent' | 'end'
 
 // Keep one media element across taps so mobile browsers can continue a sequence
 // after the first play() in the user's click handler.
-export function narrator(initial: Voice) {
+export function narrator(initial: Voice, selectedSpeaker: () => string) {
   let current: AbortController | undefined
   let selected = initial
   const player = new Audio()
   const synth = window.speechSynthesis
-  const voices = () => (synth?.getVoices() ?? []).filter((v) => /^zh[-_](CN|Hans)/i.test(v.lang))
+  const voices = () => mandarinVoices(synth?.getVoices() ?? [], navigator.onLine)
 
   function stop() {
     current?.abort()
@@ -25,7 +25,7 @@ export function narrator(initial: Voice) {
   function prepare(items: Picture[]) {
     // Warm up only the first words on the visible page, never both voice packs.
     voices()
-    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator) || selected === 'mandarin') return
     const voice = selected
     void navigator.serviceWorker.ready.then((reg) => {
       if (selected !== voice) return
@@ -89,7 +89,7 @@ export function narrator(initial: Voice) {
       message.lang = 'zh-CN'
       if (speaker) message.voice = speaker
       message.rate = voice === 'soft' ? 0.9 : 0.95
-      message.pitch = voice === 'baby' ? 1.38 : 1.06
+      message.pitch = voice === 'baby' ? 1.38 : voice === 'soft' ? 1.06 : 1
       return new Promise<boolean>((resolve) => {
         const timeout = window.setTimeout(cancel, 16000)
         function finish(ok: boolean) {
@@ -115,9 +115,12 @@ export function narrator(initial: Voice) {
     }
 
     async function device(text: string) {
-      const [first, ...others] = voices()
+      const available = voices()
+      const chosen = voice === 'mandarin' && selectedSpeaker()
+      const first =
+        (chosen && available.find((v) => (v.voiceURI || v.name) === chosen)) || available[0]
       if (await speak(text, first)) return true
-      const local = others.find((v) => v.localService)
+      const local = available.find((v) => v !== first && v.localService)
       return local ? speak(text, local) : false
     }
 
@@ -160,6 +163,7 @@ export function narrator(initial: Voice) {
   }
   return {
     read,
+    voices,
     stop,
     prepare,
     select,

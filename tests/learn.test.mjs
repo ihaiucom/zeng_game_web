@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { pictures, pageSize } from '../src/picture-book.ts'
-import { clips } from '../src/learn-clips.ts'
+import { clips, recording } from '../src/learn-clips.ts'
 
 test('each picture has a fact, matching art in both styles and an effect for each animal', () => {
   const names = new Set()
@@ -14,7 +14,10 @@ test('each picture has a fact, matching art in both styles and an effect for eac
       assert.ok(card.fact.length > 8, card.name)
       names.add(card.name)
       if (type === 'animal') {
-        assert.ok(card.motion && clips[card.sound], card.name)
+        assert.ok(card.motion && card.sound, card.name)
+        assert.ok(
+          readFileSync('public/art/learn/audio/effects/' + card.sound + '.mp3').length > 1000,
+        )
       }
     }
     for (let page = 0; page < cards.length / pageSize; page++) {
@@ -28,11 +31,21 @@ test('each picture has a fact, matching art in both styles and an effect for eac
     }
   }
   assert.equal(names.size, 186)
-  assert.ok(clips['苹果'])
-  let last = 0
-  for (const [start, duration] of Object.values(clips)) {
-    assert.ok(start >= last && duration > 0)
-    last = start + duration
+  assert.equal(Object.keys(clips).length, 17)
+  for (const [name, clip] of Object.entries(clips)) {
+    assert.ok(names.has(name))
+    for (const voice of ['soft']) {
+      for (const part of [0, 1, 2, 'fact']) {
+        const url = recording(voice, name, part)
+        if (part === 'fact' && !clip.fact) assert.equal(url, undefined)
+        else {
+          assert.ok(url.startsWith('art/learn/audio/' + voice + '/'))
+          assert.ok(readFileSync('public/' + url).length > 1000, url)
+        }
+      }
+      if (clip.variants)
+        assert.equal(new Set([0, 1, 2].map((i) => recording(voice, name, i))).size, 3)
+    }
   }
 })
 
@@ -47,8 +60,12 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
   const calls = []
   const fruit = 'art/learn/fruit0.webp'
   const real = 'art/learn/real-fruit0.webp'
-  const manifest = ['index.html', 'art/learn/sounds.mp3', fruit, real]
+  const soft = 'art/learn/audio/soft/apple.mp3',
+    baby = 'art/learn/audio/baby/apple.mp3',
+    effect = 'art/learn/audio/effects/cat.mp3'
+  const manifest = ['index.html', 'art/learn/garden.webp', soft, baby, effect, fruit, real]
   runInNewContext(readFileSync('src/offline-worker.js', 'utf8'), {
+    Response,
     self: {
       registration: { scope },
       addEventListener(event, handler) {
@@ -73,9 +90,15 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     calls,
     manifest.slice(0, 1).map((s) => scope + s),
   )
+  handlers.message({ data: { type: 'prepare-games' }, waitUntil })
+  await task
+  assert.deepEqual(
+    calls,
+    manifest.slice(0, 2).map((s) => scope + s),
+  )
   const messages = []
   handlers.message({
-    data: { type: 'save-pictures', real: true },
+    data: { type: 'save-pictures', real: true, voice: 'baby' },
     ports: [{ postMessage: (m) => messages.push(m) }],
     waitUntil,
   })
@@ -89,8 +112,34 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
   for (const path of ['', '#learn', '?v=1#learn', 'index.html'])
     assert.equal(await load(path), scope + 'index.html')
   assert.equal(await load(real), scope + real)
-  assert.equal(calls.length, 3)
+  assert.equal(calls.length, 5)
+  assert.ok(!calls.includes(scope + soft))
+  assert.ok(calls.includes(scope + effect))
+  for (const [range, status, content] of [
+    ['bytes=0-1', 206, 'ht'],
+    ['bytes=8-', 206, (scope + baby).slice(8)],
+    ['bytes=1024-', 416, ''],
+  ]) {
+    handlers.fetch({
+      request: new Request(scope + baby, { headers: { range } }),
+      respondWith: waitUntil,
+    })
+    const response = await task
+    assert.equal(response.status, status)
+    assert.equal(await response.text(), content)
+  }
+  assert.equal(calls.length, 5)
   await load(fruit)
   await load(fruit)
-  assert.equal(calls.length, 4)
+  assert.equal(calls.length, 6)
+  for (const voice of ['mandarin', 'soft']) {
+    handlers.message({
+      data: { type: 'save-pictures', real: false, voice },
+      ports: [{ postMessage: () => {} }],
+      waitUntil,
+    })
+    await task
+    assert.equal(calls.includes(scope + soft), voice === 'soft')
+  }
+  assert.equal(calls.length, 7)
 })

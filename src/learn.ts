@@ -77,7 +77,7 @@ export function learnOptions() {
     }
     try {
       const registration = await navigator.serviceWorker.ready
-      registration.active?.postMessage({ type: 'save-pictures', real: options.real.checked }, [
+      registration.active?.postMessage({ type: 'save-pictures', real: options.real.checked, voice: 'soft' }, [
         channel.port2,
       ])
     } catch {
@@ -101,11 +101,7 @@ const arrow =
   '<svg viewBox="0 0 30 30" aria-hidden="true"><path stroke-width="5" d="M19 5 9 15l10 10"/></svg>'
 type Options = ReturnType<typeof learnOptions>
 
-export function pictureGame(
-  options: Options,
-  unlock: () => AudioContext | undefined,
-  sound: () => boolean,
-) {
+export function pictureGame(options: Options, sound: () => boolean) {
   const root = document.createElement('div')
   root.style.setProperty('--garden', 'url(./art/learn/garden.webp)')
   root.className = 'picture-game'
@@ -142,7 +138,7 @@ export function pictureGame(
     caption = el('.book-caption'),
     grid = el('.book-grid')
   const index = el<HTMLDialogElement>('.book-index')
-  const voice = narrator(unlock)
+  const voice = narrator('soft')
   let category: Category = 'fruit'
   const pages = { fruit: 0, veg: 0, animal: 0 }
   for (const k of keys) {
@@ -203,6 +199,9 @@ export function pictureGame(
       options.facts.checked,
       options.calls.checked,
       (state) => {
+        if (state === 'loading') note('正在加载声音…')
+        if (state === 'name' || state === 'fact')
+          note(options.facts.checked ? item.fact : item.name)
         if (state === 'effect') {
           pose()
           move()
@@ -212,6 +211,12 @@ export function pictureGame(
           note((options.facts.checked ? item.fact : item.name) + ' 请检查设备普通话语音。')
       },
     )
+  }
+
+  function prepareVoice() {
+    if (!sound() || !root.isConnected) return
+    const start = pages[category] * pageSize
+    voice.prepare(pictures[category].slice(start, start + pageSize))
   }
 
   function show(focus?: number) {
@@ -248,7 +253,7 @@ export function pictureGame(
       if (request !== id) return
       grid.style.setProperty('--page', `url("${src}")`)
       grid.classList.remove('pending')
-      if (root.isConnected) voice.prepare()
+      prepareVoice()
     }
     img.onerror = () => {
       if (request !== id) return
@@ -331,7 +336,7 @@ export function pictureGame(
       if (real !== options.real.checked) {
         real = options.real.checked
         show()
-      }
+      } else prepareVoice()
       grid
         .querySelectorAll('use')
         .forEach((u) => u.setAttribute('href', sound() ? '#vol' : '#mute'))

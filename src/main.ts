@@ -289,14 +289,7 @@ async function start(entry: (typeof games)[number], compat = testGL, retry = fal
   try {
     // Picture buttons use the DOM so the book also works without a GPU.
     if (!entry.make) {
-      book = pictureGame(
-        options,
-        () => {
-          enable()
-          return audio.checked ? ctx : undefined
-        },
-        () => audio.checked,
-      )
+      book = pictureGame(options, () => audio.checked)
       surface.append(book.root)
       loading.hidden = true
       return

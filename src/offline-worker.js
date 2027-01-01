@@ -22,7 +22,30 @@ function version(file) {
 }
 
 const artwork = /^art\/learn\/(real-)?(fruit|veg|animal)\d+\.webp$/
-const shared = files.filter((file) => file.startsWith('art/') && !artwork.test(file))
+const bookAudio = 'art/learn/audio/'
+const shared = files.filter(
+  (file) => file.startsWith('art/') && !artwork.test(file) && !file.startsWith(bookAudio),
+)
+
+// Safari probes media with bytes=0-1. Serve the requested span from a single
+// complete cached MP3, including when the device is offline.
+async function mediaRange(file, start, end) {
+  const data = await (await version(file)).arrayBuffer()
+  const size = data.byteLength
+  const first = Number(start)
+  const last = end ? Math.min(Number(end), size - 1) : size - 1
+  if (first > last)
+    return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } })
+  return new Response(data.slice(first, last + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'Accept-Ranges': 'bytes',
+      'Content-Length': String(last - first + 1),
+      'Content-Range': `bytes ${first}-${last}/${size}`,
+    },
+  })
+}
 async function save(files, progress) {
   let next = 0,
     done = 0
@@ -54,9 +77,16 @@ self.addEventListener('activate', (event) => {
 })
 self.addEventListener('fetch', (event) => {
   const req = event.request
-  if (req.method !== 'GET' || !req.url.startsWith(base) || req.headers.has('range')) return
+  if (req.method !== 'GET' || !req.url.startsWith(base)) return
   const file = req.url.slice(base.length).split(/[?#]/)[0] || 'index.html'
   if (!Object.hasOwn(revisions, file)) return
+  const range = req.headers.get('range')
+  if (range) {
+    const match = /^bytes=(\d+)-(\d*)$/i.exec(range)
+    if (file.startsWith(bookAudio) && match)
+      event.respondWith(mediaRange(file, match[1], match[2]).catch(() => fetch(req)))
+    return
+  }
   event.respondWith(version(file).catch(() => fetch(req)))
 })
 self.addEventListener('message', (event) => {
@@ -67,7 +97,7 @@ self.addEventListener('message', (event) => {
   }
   if (event.data?.type === 'seen-page') {
     const file = event.data.file
-    if (Object.hasOwn(revisions, file) && artwork.test(file)) {
+    if (Object.hasOwn(revisions, file) && (artwork.test(file) || file.startsWith(bookAudio))) {
       event.waitUntil(version(file).catch(() => {}))
     }
     return
@@ -77,8 +107,14 @@ self.addEventListener('message', (event) => {
   const chosen = files.filter(
     (file) => artwork.test(file) && file.includes('/real-') === event.data.real,
   )
+  const voice = event.data.voice
+  const sounds = files.filter(
+    (file) =>
+      file.startsWith(bookAudio + 'effects/') ||
+      ((voice === 'baby' || voice === 'soft') && file.startsWith(bookAudio + voice + '/')),
+  )
   event.waitUntil(
-    save(shared, () => send({ preparing: true }))
+    save([...sounds, ...shared], () => send({ preparing: true }))
       .then(() => save(chosen, (done, total) => send({ done, total })))
       .catch(() => send({ error: true })),
   )

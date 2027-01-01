@@ -166,6 +166,7 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
   const calls = []
   const fruit = 'art/learn/fruit0.webp'
   const real = 'art/learn/real-fruit0.webp'
+  const movie = 'art/learn/movies/cat.mp4'
   const soft = 'art/learn/audio/soft/apple.mp3',
     baby = 'art/learn/audio/baby/apple.mp3',
     effect = 'art/learn/audio/effects/cat.mp3'
@@ -173,6 +174,7 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     'index.html',
     'art/learn/garden.webp',
     'art/reef.webp',
+    movie,
     soft,
     baby,
     effect,
@@ -298,4 +300,16 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     calls.slice(8).sort(),
     [1, 3].map((count) => scope + 'art/learn/audio/apple/pingguo-' + count + '.mp3'),
   )
+  assert.ok(!calls.includes(scope + movie))
+  for (const [range, chunk] of [['bytes=0-1', 'ht'], ['bytes=2-', (scope + movie).slice(2)]]) {
+    handlers.fetch({
+      request: new Request(scope + movie, { headers: { range } }),
+      respondWith: waitUntil,
+    })
+    const response = await task
+    assert.equal(response.status, 206)
+    assert.equal(response.headers.get('content-type'), 'video/mp4')
+    assert.equal(await response.text(), chunk)
+  }
+  assert.equal(calls.filter((url) => url === scope + movie).length, 1)
 })

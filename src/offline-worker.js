@@ -32,12 +32,14 @@ function version(file) {
 
 const artwork = /^art\/learn\/(real-)?(fruit|veg|animal)\d+\.webp$/
 const bookAudio = 'art/learn/audio/'
+const movies = 'art/learn/movies/'
+const media = (file) => file.startsWith(bookAudio) || file.startsWith(movies)
 const shared = files.filter(
-  (file) => file.startsWith('art/') && !artwork.test(file) && !file.startsWith(bookAudio),
+  (file) => file.startsWith('art/') && !artwork.test(file) && !media(file),
 )
 
 // Safari probes media with bytes=0-1. Serve the requested span from a single
-// complete cached MP3, including when the device is offline.
+// complete cached file, including when the device is offline.
 async function mediaRange(file, start, end) {
   const data = await (await version(file)).arrayBuffer()
   const size = data.byteLength
@@ -48,7 +50,7 @@ async function mediaRange(file, start, end) {
   return new Response(data.slice(first, last + 1), {
     status: 206,
     headers: {
-      'Content-Type': 'audio/mpeg',
+      'Content-Type': file.startsWith(movies) ? 'video/mp4' : 'audio/mpeg',
       'Accept-Ranges': 'bytes',
       'Content-Length': String(last - first + 1),
       'Content-Range': `bytes ${first}-${last}/${size}`,
@@ -99,7 +101,7 @@ self.addEventListener('fetch', (event) => {
   const range = req.headers.get('range')
   if (range) {
     const match = /^bytes=(\d+)-(\d*)$/i.exec(range)
-    if (file.startsWith(bookAudio) && match)
+    if (media(file) && match)
       event.respondWith(mediaRange(file, match[1], match[2]).catch(() => fetch(req)))
     return
   }
@@ -116,7 +118,7 @@ self.addEventListener('message', (event) => {
   }
   if (event.data?.type === 'seen-page') {
     const file = event.data.file
-    if (Object.hasOwn(revisions, file) && (artwork.test(file) || file.startsWith(bookAudio))) {
+    if (Object.hasOwn(revisions, file) && (artwork.test(file) || media(file))) {
       event.waitUntil(version(file).catch(() => {}))
     }
     return

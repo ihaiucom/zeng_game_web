@@ -301,7 +301,10 @@ export function pictureGame(options: Options, sound: () => boolean) {
     }
     move()
     note(options.facts.checked ? item.fact : item.name)
-    if (!sound()) return
+    if (!sound()) {
+      note(item.name + ' · 已静音，长按右上角小锁开启游戏音效')
+      return
+    }
     button.classList.add('talking')
     voice.read(
       item,
@@ -316,7 +319,9 @@ export function pictureGame(options: Options, sound: () => boolean) {
           pose()
           move()
         }
-        if (state === 'end' || state === 'silent') button.classList.remove('talking')
+        if (state === 'end' || state === 'silent' || state === 'no-effect')
+          button.classList.remove('talking')
+        if (state === 'no-effect') note(item.name + ' · 音效没能播放，请再点一次')
         if (state === 'silent') {
           const hint = options.canSpeak ? '请检查设备普通话语音。' : '此浏览器仅能播放预制配音。'
           note((options.facts.checked ? item.fact : item.name) + ' ' + hint)
@@ -328,7 +333,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
   function prepareVoice() {
     if (!sound() || !root.isConnected) return
     const start = pages[category] * pageSize
-    voice.prepare(pictures[category].slice(start, start + pageSize))
+    voice.prepare(pictures[category].slice(start, start + pageSize), options.calls.checked)
   }
 
   function show(focus?: number) {

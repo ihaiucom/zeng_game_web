@@ -38,7 +38,7 @@ test('a tap primes audio before speech, falls back on failure and reports a bloc
         })
       })
     assert.equal(await read({ name: '小猫', sound: 'cat' }), 'no-effect')
-    assert.deepEqual(media, ['prime', 'speech', 'cat.mp3', 'cat.mp3'])
+    assert.deepEqual(media, ['prime', 'speech', 'speech', 'cat.mp3', 'cat.mp3'])
     assert.equal(await read({ name: '苹果' }), 'end')
     assert.equal(media.at(-1), 'pingguo-1.mp3')
   } finally {

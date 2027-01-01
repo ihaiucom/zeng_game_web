@@ -73,6 +73,12 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
     update: (state: State) => void,
   ) {
     stop()
+    // Request a media playback session only during a user-initiated reading.
+    // Browsers without the Audio Session API keep their default routing.
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+      if (session?.type === 'auto') session.type = 'playback'
+    } catch {}
     const signal = (current = new AbortController()).signal
     const voice = selected
     const pack = recordingPack(voice, canSpeak)
@@ -81,7 +87,10 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
     const available = voices()
     const chosen = selectedSpeaker()
     let speaker: SpeechSynthesisVoice | undefined =
-      available.find((v) => (v.voiceURI || v.name) === chosen) ?? available[0]
+      chosen === 'system'
+        ? undefined
+        : (available.find((v) => (v.voiceURI || v.name) === chosen) ?? available[0])
+    let plain = chosen === 'system'
     function play(file: string, speed = 1, state: State = 'name') {
       return new Promise<boolean>((resolve) => {
         if (signal.aborted) return resolve(false)
@@ -127,13 +136,16 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
       const message = new window.SpeechSynthesisUtterance(text)
       message.lang = 'zh-CN'
       if (speaker) message.voice = speaker
-      const profile = delivery(voice, speaker)
+      const profile = delivery(plain ? 'mandarin' : voice, speaker)
+      message.volume = 1
       message.rate = profile.rate
       message.pitch = profile.pitch
       return new Promise<boolean>((resolve) => {
+        let started = performance.now()
         const waiting = window.setTimeout(() => update('loading'), 900)
         let timeout = window.setTimeout(cancel, 2600)
         message.onstart = () => {
+          started = performance.now()
           clearTimeout(waiting)
           clearTimeout(timeout)
           timeout = window.setTimeout(cancel, 16000)
@@ -151,7 +163,8 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
           synth.cancel()
         }
         signal.addEventListener('abort', cancel, { once: true })
-        message.onend = () => finish(true)
+        // Some unavailable voices send start/end together without speaking.
+        message.onend = () => finish(performance.now() - started >= 90)
         message.onerror = () => finish(false)
         try {
           if (synth.paused) synth.resume()
@@ -165,9 +178,15 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
     async function device(text: string) {
       if (await speak(text, speaker)) return true
       if (signal.aborted) return false
-      const local = voices().find((v) => v !== speaker && v.localService)
-      if (!local && !speaker) return false
-      speaker = local
+      if (!plain) {
+        // Let the OS choose its own zh-CN voice without pitch adjustments.
+        plain = true
+        speaker = undefined
+        if (await speak(text)) return true
+      }
+      if (signal.aborted) return false
+      speaker = voices().find((v) => v.localService)
+      if (!speaker) return false
       return speak(text, speaker)
     }
 
@@ -177,7 +196,7 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
       if (signal.aborted) return false
       const count = repeat ? 3 : 1
       if (!pack) {
-        if (!sample && ((effects && item.sound) || recording(voice, item.name))) prime()
+        if (!sample && effects && item.sound) prime()
         // Let the Mandarin engine phrase this as one utterance.
         if (await device(Array(count).fill(item.name).join('，') + '。')) return true
       }

@@ -45,6 +45,8 @@ export function learnOptions(audio: HTMLInputElement) {
   }
   lockChoices(false)
   const preview = document.querySelector<HTMLButtonElement>('#voice-preview')!
+  const testSpeech = document.querySelector<HTMLButtonElement>('#test-system')!
+  testSpeech.hidden = !canSpeak
   const previewLabel = preview.querySelector('span')!
   const voiceInfo = document.getElementById('voice-info')!
   let previewing = false
@@ -52,7 +54,10 @@ export function learnOptions(audio: HTMLInputElement) {
   function listSpeakers() {
     const list = voice.voices()
     const preferred = saved(speakerKey())
-    const current = list.find((v) => (v.voiceURI || v.name) === preferred) ?? list[0]
+    const current =
+      preferred === 'system'
+        ? undefined
+        : (list.find((v) => (v.voiceURI || v.name) === preferred) ?? list[0])
     if (!previewing) {
       if (!audio.checked) voiceInfo.textContent = '开启游戏音效后可以试听。'
       else if (voice.selected === 'baby') {
@@ -63,10 +68,11 @@ export function learnOptions(audio: HTMLInputElement) {
       else if (!current) voiceInfo.textContent = '由系统选择普通话语音。'
       else voiceInfo.textContent = `正在使用「${speakerLabel(current)}」。`
     }
-    speaker.hidden = !canSpeak || list.length < 2
+    speaker.hidden = !canSpeak
     speaker.replaceChildren()
     if (speaker.hidden) return
-    speaker.add(new Option('自动 · ' + speakerLabel(list[0]), ''))
+    speaker.add(new Option(list[0] ? '自动 · ' + speakerLabel(list[0]) : '自动', ''))
+    speaker.add(new Option('系统默认普通话', 'system', false, preferred === 'system'))
     for (const v of list) {
       const id = v.voiceURI || v.name
       const type = isChildVoice(v) ? '童声 · ' : ''
@@ -92,6 +98,7 @@ export function learnOptions(audio: HTMLInputElement) {
     if (!audio.checked && previewing) return stopPreview()
     listSpeakers()
     preview.disabled = !audio.checked
+    testSpeech.disabled = !audio.checked
     choices.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.voice === voice.selected)),
     )
@@ -101,7 +108,22 @@ export function learnOptions(audio: HTMLInputElement) {
     previewing = false
     voice.stop()
     previewLabel.textContent = '试听'
+    testSpeech.textContent = '测试手机系统朗读'
     syncSound()
+  }
+  testSpeech.onclick = () => {
+    stopPreview()
+    previewing = true
+    testSpeech.textContent = '正在测试…'
+    voiceInfo.textContent = '正在用设备语音读「你好，宝宝」。'
+    voice.read({ name: '你好，宝宝', fact: '' }, false, false, false, (state) => {
+      if (state !== 'end' && state !== 'silent') return
+      stopPreview()
+      voiceInfo.textContent =
+        state === 'silent'
+          ? '系统朗读失败，请检查手机的中文语音，或用 Safari 打开。'
+          : '没听到？请关闭手机静音，调高媒体音量，试试「系统默认普通话」。'
+    })
   }
   preview.onclick = () => {
     if (previewing) return stopPreview()

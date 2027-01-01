@@ -80,21 +80,28 @@ test('Mandarin prefers natural mainland voices and works offline without a netwo
   )
 })
 
-test('each animal has a distinct fast-start video, other cards have none', () => {
+test('each animal has separate silent fast-start videos for both styles and a source credit', () => {
   const ids = new Set()
   const hashes = new Set()
+  const credits = readFileSync('public/animal-video-credits.html', 'utf8')
   for (const { movie, name } of pictures.animal) {
     assert.match(movie, /^[a-z]+$/)
-    const data = readFileSync('public/art/learn/movies/' + movie + '.mp4')
-    assert.equal(data.toString('ascii', 4, 8), 'ftyp', name)
-    assert.ok(data.indexOf('moov') > 0 && data.indexOf('moov') < data.indexOf('mdat'), name)
-    assert.ok(data.includes('avc1'), name)
+    for (const folder of ['', 'real/']) {
+      const path = 'art/learn/movies/' + folder + movie + '.mp4'
+      const data = readFileSync('public/' + path)
+      assert.equal(data.toString('ascii', 4, 8), 'ftyp', path)
+      assert.ok(data.indexOf('moov') > 0 && data.indexOf('moov') < data.indexOf('mdat'), path)
+      const header = data.subarray(0, data.indexOf('mdat'))
+      assert.ok(header.includes('avc1'), path)
+      assert.ok(!header.includes('soun'), path)
+      if (folder) assert.ok(credits.includes(`href="./${path}">${name}</a>`), name)
+      hashes.add(createHash('sha256').update(data).digest('hex'))
+    }
     ids.add(movie)
-    hashes.add(createHash('sha256').update(data).digest('hex'))
   }
   assert.equal(ids.size, pictures.animal.length)
   assert.deepEqual([...ids], scenes)
-  assert.equal(hashes.size, pictures.animal.length)
+  assert.equal(hashes.size, 2 * pictures.animal.length)
   for (const card of [...pictures.fruit, ...pictures.veg]) assert.equal(card.movie, undefined)
 })
 
@@ -169,6 +176,7 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
   const fruit = 'art/learn/fruit0.webp'
   const real = 'art/learn/real-fruit0.webp'
   const movie = 'art/learn/movies/cat.mp4'
+  const live = 'art/learn/movies/real/cat.mp4'
   const soft = 'art/learn/audio/soft/apple.mp3',
     baby = 'art/learn/audio/baby/apple.mp3',
     effect = 'art/learn/audio/effects/cat.mp3'
@@ -177,6 +185,7 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     'art/learn/garden.webp',
     'art/reef.webp',
     movie,
+    live,
     soft,
     baby,
     effect,
@@ -302,19 +311,21 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     calls.slice(8).sort(),
     [1, 3].map((count) => scope + 'art/learn/audio/apple/pingguo-' + count + '.mp3'),
   )
-  assert.ok(!calls.includes(scope + movie))
-  for (const [range, chunk] of [
-    ['bytes=0-1', 'ht'],
-    ['bytes=2-', (scope + movie).slice(2)],
-  ]) {
-    handlers.fetch({
-      request: new Request(scope + movie, { headers: { range } }),
-      respondWith: waitUntil,
-    })
-    const response = await task
-    assert.equal(response.status, 206)
-    assert.equal(response.headers.get('content-type'), 'video/mp4')
-    assert.equal(await response.text(), chunk)
+  for (const path of [movie, live]) {
+    assert.ok(!calls.includes(scope + path))
+    for (const [range, chunk] of [
+      ['bytes=0-1', 'ht'],
+      ['bytes=2-', (scope + path).slice(2)],
+    ]) {
+      handlers.fetch({
+        request: new Request(scope + path, { headers: { range } }),
+        respondWith: waitUntil,
+      })
+      const response = await task
+      assert.equal(response.status, 206)
+      assert.equal(response.headers.get('content-type'), 'video/mp4')
+      assert.equal(await response.text(), chunk)
+    }
+    assert.equal(calls.filter((url) => url === scope + path).length, 1)
   }
-  assert.equal(calls.filter((url) => url === scope + movie).length, 1)
 })

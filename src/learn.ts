@@ -6,6 +6,12 @@ import styles from './learn.css?inline'
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement
 const keys = Object.keys(categories) as Category[]
+function positionSprite(tile: HTMLElement, i: number, rows: number) {
+  tile.style.backgroundSize = `300% ${rows * 100}%`
+  tile.style.backgroundPositionX = (i % 3) * 50 + '%'
+  tile.style.setProperty('--whole', (i < 3 ? 0 : 100 / (rows - 1)) + '%')
+}
+
 const remember = (key: string, value: string) => {
   try {
     localStorage.setItem('learn.' + key, value)
@@ -276,6 +282,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
         <button type="button" class="movie-screen" aria-label="暂停画面">
           <video muted playsinline loop preload="none" disablepictureinpicture></video>
           <canvas width="800" height="500" aria-hidden="true" hidden></canvas>
+          <span class="movie-photo" aria-hidden="true" hidden></span>
           <span class="movie-message" hidden></span>
         </button>
         <div class="movie-text">
@@ -369,7 +376,13 @@ export function pictureGame(options: Options, sound: () => boolean) {
         },
       )
     }
-    player.start(item.movie!)
+    if (real) {
+      const page = Math.floor(movieIndex / pageSize)
+      const photo = el('.movie-photo')
+      photo.style.backgroundImage = `url("./art/learn/real-animal${page}.webp")`
+      positionSprite(photo, movieIndex % pageSize, page === 0 ? 4 : 2)
+    }
+    player.start(item.movie!, real)
     back.focus({ preventScroll: true })
   }
   back.onclick = () => {
@@ -516,9 +529,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
       button.innerHTML = `<div class="book-art"><div class="book-sprite ${item.motion ?? 'pop'}"></div></div>
         <div class="book-label">${item.name}<svg aria-hidden="true"><use href="#${sound() ? 'vol' : 'mute'}"/></svg></div>`
       const tile = button.querySelector<HTMLElement>('.book-sprite')!
-      tile.style.backgroundSize = `300% ${rows * 100}%`
-      tile.style.backgroundPositionX = (i % 3) * 50 + '%'
-      tile.style.setProperty('--whole', (i < 3 ? 0 : 100 / (rows - 1)) + '%')
+      positionSprite(tile, i, rows)
       tile.style.setProperty('--inside', (i < 3 ? 200 / 3 : 100) + '%')
       tile.style.animationDelay = -i * 0.73 + 's'
       tile.onanimationend = () => tile.classList.remove('moving')

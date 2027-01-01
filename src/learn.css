@@ -264,14 +264,6 @@
 .book-card.pose .book-sprite {
   background-position-y: var(--inside);
 }
-.book-grid.pending .book-sprite {
-  background: none;
-  width: 18%;
-  border: 5px solid #ffeab0;
-  border-top-color: #faba44;
-  border-radius: 50%;
-  animation: turn 1s linear infinite;
-}
 .book-retry {
   grid-column: 1/-1;
   grid-row: 1/-1;
@@ -297,6 +289,21 @@
 .book-sprite.moving.fly {
   animation-name: fly;
   animation-duration: 1.2s;
+}
+.book-grid.pending .book-art:before {
+  display: none;
+}
+/* Only the pictures pivot near their feet. Keep the ring centered even on tap. */
+.book-grid.pending .book-sprite {
+  --diameter: clamp(22px, min(20cqw, 40cqh), 44px);
+  width: var(--diameter);
+  height: var(--diameter);
+  background: none;
+  border: 4px solid #ffeab0;
+  border-top-color: #faba44;
+  border-radius: 50%;
+  transform-origin: center;
+  animation: turn 1s linear infinite;
 }
 .talking .book-label svg {
   animation: speak 0.7s infinite alternate;

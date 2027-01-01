@@ -4,7 +4,15 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { createHash, webcrypto } from 'node:crypto'
 import { pictures, pageSize } from '../src/picture-book.ts'
-import { clips, recording, recordingPack, mandarinVoices, delivery } from '../src/learn-clips.ts'
+import {
+  clips,
+  recording,
+  recordingPack,
+  mandarinVoices,
+  delivery,
+  referenceName,
+  speakerLabel,
+} from '../src/learn-clips.ts'
 
 test('each picture has a fact, matching art in both styles and an effect for each animal', () => {
   const names = new Set()
@@ -84,6 +92,34 @@ test('all modes use native Mandarin instead of the old recordings when speech is
   assert.equal(delivery('baby', child).pitch, 1)
   assert.ok(delivery('baby', narrator).pitch > 1)
   assert.equal(delivery('soft', narrator).pitch, 1)
+})
+
+test('recognize the two iPhone Mandarin references by display name or voice URI', () => {
+  const cn = (name, voiceURI = '') => ({ name, voiceURI, localService: true, lang: 'zh-CN' })
+  const yue = cn('月（高音质）')
+  const lili = cn('莉莉（高音质）')
+  const lilian = cn('Li-Lian', 'com.apple.voice.premium.zh-CN.Lilian')
+  const all = [
+    cn('Tingting'),
+    cn('月'),
+    cn('黎潋（优化音质）'),
+    lili,
+    cn('Xiaoyou Natural'),
+    lilian,
+    yue,
+  ]
+  assert.equal(referenceName(cn('Yuè (Premium)')), '月')
+  assert.equal(referenceName(cn('中文', 'com.apple.voice.premium.zh-CN.Yue')), '月')
+  assert.equal(referenceName(cn('黎潋（高音质）')), '黎潋')
+  assert.equal(referenceName(cn('Li Lian')), '黎潋')
+  assert.equal(referenceName(cn('Xiaoyue')), undefined)
+  assert.equal(referenceName(lili), undefined)
+  assert.equal(speakerLabel(lilian), '黎潋（高音质）')
+  assert.equal(mandarinVoices(all, false, 'baby')[0], yue)
+  assert.equal(mandarinVoices(all, true, 'soft')[0], lilian)
+  assert.deepEqual(delivery('baby', yue), { pitch: 1, rate: 1 })
+  assert.deepEqual(delivery('soft', lilian), { pitch: 1, rate: 1 })
+  assert.deepEqual(mandarinVoices([{ ...yue, lang: 'yue-HK' }], true, 'baby'), [])
 })
 
 test('offline shell serves deep links in a subdirectory and saves only the selected style', async () => {

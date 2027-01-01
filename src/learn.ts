@@ -1,6 +1,6 @@
 import { categories, pageSize, pictures, type Category, type Picture } from './picture-book'
 import { narrator } from './learn-audio'
-import { isChildVoice, type Voice } from './learn-clips'
+import { isChildVoice, referenceName, speakerLabel, type Voice } from './learn-clips'
 import styles from './learn.css?inline'
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement
@@ -56,24 +56,24 @@ export function learnOptions(audio: HTMLInputElement) {
     if (!previewing) {
       if (!audio.checked) voiceInfo.textContent = '开启游戏音效后可以试听。'
       else if (!canSpeak) voiceInfo.textContent = '浏览器不支持系统朗读，使用旧版配音。'
-      else if (voice.selected === 'baby')
-        voiceInfo.textContent = isChildVoice(current)
-          ? '正在使用普通话童声。'
-          : '用设备普通话模拟宝宝音。'
-      else voiceInfo.textContent = '离线朗读需安装本地普通话语音。'
+      else if (!current) voiceInfo.textContent = '由系统选择普通话语音。'
+      else {
+        const name = speakerLabel(current)
+        const simulated =
+          voice.selected === 'baby' && referenceName(current) !== '月' && !isChildVoice(current)
+        voiceInfo.textContent = simulated ? `用「${name}」模拟宝宝音。` : `正在使用「${name}」。`
+      }
     }
     speaker.hidden = !canSpeak || list.length < 2
     speaker.replaceChildren()
     if (speaker.hidden) return
-    const shortName = (v: SpeechSynthesisVoice) =>
-      v.name.replace(/^Microsoft /, '').replace(/ - Chinese .*/i, '')
-    speaker.add(new Option('自动 · ' + shortName(list[0]), ''))
+    speaker.add(new Option('自动 · ' + speakerLabel(list[0]), ''))
     for (const v of list) {
       const id = v.voiceURI || v.name
       const type = isChildVoice(v) ? '童声 · ' : ''
       speaker.add(
         new Option(
-          type + shortName(v) + (v.localService ? '' : '（联网）'),
+          type + speakerLabel(v) + (v.localService ? '' : '（联网）'),
           id,
           false,
           id === preferred,

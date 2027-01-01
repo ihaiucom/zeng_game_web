@@ -369,6 +369,7 @@ function settings() {
   releaseAll()
   el('hint').hidden = true
   el('learn-options').hidden = !book
+  if (book) options.syncSound()
   el('panelTitle').textContent = book ? '宝宝识物设置' : '家长设置'
   el('engine').textContent =
     current?.make && screen ? `${current.name} · ${screen.renderer.name}` : ''

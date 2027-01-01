@@ -32,6 +32,29 @@ export function recordingPack(voice: Voice, canSpeak: boolean) {
   return canSpeak || voice === 'mandarin' ? undefined : voice
 }
 
+// iOS may expose a localized display name or a romanized voice identifier.
+// "Yue" here is a speaker name, never a language tag for Cantonese.
+function voiceName(v: SpeechSynthesisVoice) {
+  return [v.name, v.voiceURI].join(' ').normalize('NFD').replace(/\p{M}/gu, '')
+}
+
+export function referenceName(v?: SpeechSynthesisVoice) {
+  if (!v) return
+  const name = voiceName(v)
+  if (/(^|[^a-z])yue(?![a-z])|(^|[\s.\-])月(?=$|[\s.(（])/i.test(name)) return '月'
+  if (/(^|[^a-z])li[-_ ]?lian(?![a-z])|黎[潋瀲]/i.test(name)) return '黎潋'
+}
+
+function highQuality(v: SpeechSynthesisVoice) {
+  return /premium|高音[质質]/i.test(voiceName(v))
+}
+
+export function speakerLabel(v: SpeechSynthesisVoice) {
+  const ref = referenceName(v)
+  if (ref) return ref + (highQuality(v) ? '（高音质）' : '')
+  return v.name.replace(/^Microsoft /, '').replace(/ - Chinese .*/i, '')
+}
+
 export function isChildVoice(speaker?: SpeechSynthesisVoice) {
   return /Xiao[- ]?(you|shuang)|Yun[- ]?xia(?!o)|晓悠|晓优|晓双|云夏|儿童|童声|女童|男童|\bchild\b/i.test(
     speaker?.name ?? '',
@@ -39,6 +62,11 @@ export function isChildVoice(speaker?: SpeechSynthesisVoice) {
 }
 
 export function delivery(voice: Voice, speaker?: SpeechSynthesisVoice) {
+  if (
+    (voice === 'baby' && referenceName(speaker) === '月') ||
+    (voice === 'soft' && referenceName(speaker) === '黎潋')
+  )
+    return { pitch: 1, rate: 1 }
   if (voice === 'baby') {
     // Retain the native speaker's tones, including third-tone changes. Avoid
     // raising an actual child voice a second time.
@@ -53,13 +81,19 @@ export function mandarinVoices(
   mode: Voice = 'mandarin',
 ) {
   function quality(v: SpeechSynthesisVoice) {
-    const natural = /Natural|Neural|Premium|Enhanced|增强|高品质|自然/i.test(v.name)
+    const ref = referenceName(v)
+    const natural = /Natural|Neural|Enhanced|增强|高品质|优化音质|自然/i.test(v.name)
     const female =
       /Ting[- ]?ting|婷婷|晓晓|Xiaoxiao|Xiaoyi|晓伊|Yaoyao|瑶瑶|Huihui|慧慧|Lili|丽丽|女声|\bfemale\b/i.test(
         v.name,
       )
     const preferred = /Ting[- ]?ting|婷婷|晓晓|Xiaoxiao|Yaoyao|瑶瑶/i.test(v.name)
-    let score = (natural ? 8 : 0) + (preferred ? 2 : 0) + (v.localService ? 1 : 0)
+    let score =
+      (highQuality(v) ? 10 : natural ? 8 : 0) + (preferred ? 2 : 0) + (v.localService ? 1 : 0)
+    if (ref && mode !== 'mandarin') {
+      const target = mode === 'baby' ? '月' : '黎潋'
+      return score + (ref === target ? 100 : 25)
+    }
     if (mode !== 'mandarin' && female) score += 12
     if (isChildVoice(v)) score += mode === 'baby' ? 30 : -12
     return score

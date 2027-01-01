@@ -759,6 +759,25 @@
     padding: 8px 10px;
   }
 }
+@media (max-height: 670px) and (orientation: portrait) {
+  #panel:has(#learn-options:not([hidden])) :is(#continue, #homeBtn) {
+    width: 48%;
+    margin-top: 6px;
+  }
+  #panel:has(#learn-options:not([hidden])) label {
+    padding: 2px 0;
+  }
+  #panel:has(#learn-options:not([hidden])) h2 {
+    margin-bottom: 3px;
+    font-size: 19px;
+  }
+  #learn-options {
+    padding: 4px 8px;
+  }
+  #learn-options small {
+    margin: 3px 0;
+  }
+}
 @media (max-height: 530px) and (orientation: landscape) {
   #panel:has(#learn-options:not([hidden])) {
     width: min(95%, 660px);
@@ -775,10 +794,11 @@
     grid-column: 2;
     grid-row: 1/7;
     margin: 0;
+    padding: 6px 10px;
   }
   #panel #learn-options label,
   #panel label {
-    padding: 4px 0;
+    padding: 3px 0;
   }
   #speaker {
     height: 31px;
@@ -788,6 +808,25 @@
   }
   .book-index {
     max-height: 91dvh;
+  }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  #panel #learn-options label {
+    padding: 1px 0;
+  }
+  #learn-options small {
+    margin: 2px 0;
+  }
+  #learn-options .voice-heading,
+  #learn-options .book-voices {
+    margin-bottom: 2px;
+  }
+  #learn-options .book-voices button {
+    height: 34px;
+  }
+  #panel:has(#learn-options:not([hidden])) {
+    max-height: 98dvh;
+    padding: 5px 12px;
   }
 }
 

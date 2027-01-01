@@ -55,14 +55,13 @@ export function learnOptions(audio: HTMLInputElement) {
     const current = list.find((v) => (v.voiceURI || v.name) === preferred) ?? list[0]
     if (!previewing) {
       if (!audio.checked) voiceInfo.textContent = '开启游戏音效后可以试听。'
-      else if (!canSpeak) voiceInfo.textContent = '浏览器不支持系统朗读，使用旧版配音。'
+      else if (voice.selected === 'baby') {
+        const other = !canSpeak ? '旧版配音' : current ? speakerLabel(current) : '设备语音'
+        const simulated = current && referenceName(current) !== '月' && !isChildVoice(current)
+        voiceInfo.textContent = `「苹果」用离线样音，其余用${other}${simulated ? '模拟宝宝音' : ''}。`
+      } else if (!canSpeak) voiceInfo.textContent = '浏览器不支持系统朗读，使用旧版配音。'
       else if (!current) voiceInfo.textContent = '由系统选择普通话语音。'
-      else {
-        const name = speakerLabel(current)
-        const simulated =
-          voice.selected === 'baby' && referenceName(current) !== '月' && !isChildVoice(current)
-        voiceInfo.textContent = simulated ? `用「${name}」模拟宝宝音。` : `正在使用「${name}」。`
-      }
+      else voiceInfo.textContent = `正在使用「${speakerLabel(current)}」。`
     }
     speaker.hidden = !canSpeak || list.length < 2
     speaker.replaceChildren()
@@ -108,12 +107,15 @@ export function learnOptions(audio: HTMLInputElement) {
     if (previewing) return stopPreview()
     previewing = true
     previewLabel.textContent = '停止'
-    voiceInfo.textContent = '试听中 · 苹果'
     voice.read(pictures.fruit[0], options.repeat.checked, false, false, (state) => {
       if (state === 'loading') voiceInfo.textContent = '正在加载配音…'
-      if (state === 'name') voiceInfo.textContent = '试听中 · 苹果'
+      if (state === 'name')
+        voiceInfo.textContent =
+          voice.selected === 'baby' ? '试听中 · 苹果离线样音' : '试听中 · 苹果'
       if (state === 'end' || state === 'silent') stopPreview()
-      if (state === 'silent') voiceInfo.textContent = '没有听到声音？请检查设备的普通话语音。'
+      if (state === 'silent')
+        voiceInfo.textContent =
+          voice.selected === 'baby' ? '样音未加载，请联网重试。' : '请检查设备的普通话语音。'
     })
   }
   const status = () => {
@@ -180,7 +182,12 @@ export function learnOptions(audio: HTMLInputElement) {
     try {
       const registration = await navigator.serviceWorker.ready
       registration.active?.postMessage(
-        { type: 'save-pictures', real: options.real.checked, voice: voice.pack },
+        {
+          type: 'save-pictures',
+          real: options.real.checked,
+          voice: voice.pack,
+          appleSample: voice.selected === 'baby',
+        },
         [channel.port2],
       )
     } catch {

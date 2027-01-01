@@ -1,4 +1,11 @@
-import { delivery, mandarinVoices, recording, recordingPack, type Voice } from './learn-clips'
+import {
+  appleSample,
+  delivery,
+  mandarinVoices,
+  recording,
+  recordingPack,
+  type Voice,
+} from './learn-clips'
 import type { Picture } from './picture-book'
 
 type State = 'name' | 'loading' | 'effect' | 'fact' | 'silent' | 'end'
@@ -24,12 +31,18 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
   }
 
   function prepare(items: Picture[]) {
-    const voice = recordingPack(selected, canSpeak)
-    if (!voice || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    const voice = selected
+    const pack = recordingPack(voice, canSpeak)
+    const files = items.flatMap(({ name }) => {
+      const once = appleSample(voice, name, false)
+      if (once) return [once, appleSample(voice, name, true)]
+      return pack ? [recording(pack, name)] : []
+    })
+    if (!files.length) return
     void navigator.serviceWorker.ready.then((reg) => {
       if (selected !== voice) return
-      for (const item of items) {
-        const file = recording(voice, item.name)
+      for (const file of files) {
         if (file) reg.active?.postMessage({ type: 'seen-page', file })
       }
     })
@@ -129,6 +142,8 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
     }
 
     async function names() {
+      const sample = appleSample(voice, item.name, repeat)
+      if (sample) return play(sample)
       const count = repeat ? 3 : 1
       if (!pack) {
         // Let the Mandarin engine phrase this as one utterance.

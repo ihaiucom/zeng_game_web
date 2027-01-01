@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { createHash, webcrypto } from 'node:crypto'
 import { pictures, pageSize } from '../src/picture-book.ts'
 import {
+  appleSample,
   clips,
   recording,
   recordingPack,
@@ -78,6 +79,21 @@ test('Mandarin prefers natural mainland voices and works offline without a netwo
   )
 })
 
+test('only the baby voice on the apple card uses the offline audition', () => {
+  for (const voice of ['mandarin', 'soft', 'baby']) {
+    for (const { name } of Object.values(pictures).flat()) {
+      for (const repeat of [false, true]) {
+        const url = appleSample(voice, name, repeat)
+        if (voice !== 'baby' || name !== '苹果') assert.equal(url, undefined)
+        else {
+          assert.equal(url, `art/learn/audio/apple/pingguo-${repeat ? 3 : 1}.mp3`)
+          assert.ok(readFileSync('public/' + url).length > 1000)
+        }
+      }
+    }
+  }
+})
+
 test('all modes use native Mandarin instead of the old recordings when speech is available', () => {
   for (const voice of ['mandarin', 'soft', 'baby'])
     assert.equal(recordingPack(voice, true), undefined)
@@ -143,6 +159,8 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     soft,
     baby,
     effect,
+    appleSample('baby', '苹果', true),
+    appleSample('baby', '苹果', false),
     fruit,
     real,
   ]
@@ -253,4 +271,14 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     assert.equal(calls.includes(scope + soft), voice === 'soft')
   }
   assert.equal(calls.length, 8)
+  handlers.message({
+    data: { type: 'save-pictures', real: false, appleSample: true },
+    ports: [{ postMessage: () => {} }],
+    waitUntil,
+  })
+  await task
+  assert.deepEqual(
+    calls.slice(8).sort(),
+    [1, 3].map((count) => scope + 'art/learn/audio/apple/pingguo-' + count + '.mp3'),
+  )
 })

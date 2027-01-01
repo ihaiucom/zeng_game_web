@@ -1,5 +1,11 @@
 export type Voice = 'mandarin' | 'soft' | 'baby'
 
+// A single-word audition. The three readings have their own timing and melody.
+export function appleSample(voice: Voice, name: string, repeat: boolean) {
+  if (voice === 'baby' && name === '苹果')
+    return `art/learn/audio/apple/pingguo-${repeat ? 3 : 1}.mp3`
+}
+
 // Legacy compatibility for web views that expose no speech synthesis API.
 export const clips: Record<string, { file: string; variants?: boolean; fact?: boolean }> = {
   苹果: { file: 'apple', variants: true, fact: true },

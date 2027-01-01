@@ -130,6 +130,7 @@ self.addEventListener('message', (event) => {
   const sounds = files.filter(
     (file) =>
       file.startsWith(bookAudio + 'effects/') ||
+      (event.data.appleSample && file.startsWith(bookAudio + 'apple/')) ||
       ((voice === 'baby' || voice === 'soft') && file.startsWith(bookAudio + voice + '/')),
   )
   event.waitUntil(

@@ -32,7 +32,7 @@ export function learnOptions() {
   const status = () => {
     info.textContent = cache.hidden
       ? '扩展朗读使用设备普通话语音。'
-      : '离线保存所选画风，约 6 MB。扩展朗读使用设备普通话语音。'
+      : '离线保存所选画风，约 4 MB。扩展朗读使用设备普通话语音。'
     cache.textContent = options.real.checked ? '缓存全部实物图' : '缓存全部插画'
   }
   for (const option of Object.values(options)) {
@@ -66,6 +66,11 @@ export function learnOptions() {
     }
     reset()
     channel.port1.onmessage = ({ data }) => {
+      if (data.preparing) {
+        reset()
+        info.textContent = '正在缓存公共资源和声音…'
+        return
+      }
       if (data.error || data.done === data.total) return done(!data.error)
       info.textContent = `已缓存 ${data.done} / ${data.total} 页`
       reset()
@@ -228,6 +233,7 @@ export function pictureGame(
     grid.classList.add('pending')
     const src = `./art/learn/${real ? 'real-' : ''}${category}${p}.webp`
     const img = new Image()
+    img.fetchPriority = 'high'
     // Initial visits can load the picture before the service worker takes control.
     if (
       import.meta.env.PROD &&
@@ -242,6 +248,7 @@ export function pictureGame(
       if (request !== id) return
       grid.style.setProperty('--page', `url("${src}")`)
       grid.classList.remove('pending')
+      if (root.isConnected) voice.prepare()
     }
     img.onerror = () => {
       if (request !== id) return

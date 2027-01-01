@@ -22,8 +22,8 @@ test('each picture has a fact, matching art in both styles and an effect for eac
         const file = 'public/art/learn/' + prefix + type + page + '.webp'
         const data = readFileSync(file)
         assert.equal(data.toString('ascii', 12, 16), 'VP8X', file)
-        assert.equal(data.readUIntLE(24, 3) + 1, 960, file)
-        assert.equal(data.readUIntLE(27, 3) + 1, type === 'animal' && page > 0 ? 640 : 1280, file)
+        assert.equal(data.readUIntLE(24, 3) + 1, 768, file)
+        assert.equal(data.readUIntLE(27, 3) + 1, type === 'animal' && page > 0 ? 512 : 1024, file)
       }
     }
   }
@@ -71,7 +71,7 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
   await task
   assert.deepEqual(
     calls,
-    manifest.slice(0, 2).map((s) => scope + s),
+    manifest.slice(0, 1).map((s) => scope + s),
   )
   const messages = []
   handlers.message({
@@ -80,7 +80,7 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     waitUntil,
   })
   await task
-  assert.equal(messages[0].done, 1)
+  assert.equal(messages.at(-1).done, 1)
   assert.equal(calls.at(-1), scope + real)
   const load = async (path) => {
     handlers.fetch({ request: new Request(scope + path), respondWith: waitUntil })

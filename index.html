@@ -10,6 +10,10 @@
     <link rel="icon" href="./star.svg" />
     <!-- Keep the recovery UI usable even if the application bundle never arrives. -->
     <style>
+      html.soft-light,
+      html.soft-light dialog[open] {
+        filter: brightness(0.85) sepia(0.24) saturate(0.95);
+      }
       [hidden],
       .boot-error,
       .boot-failed .boot-wait {
@@ -94,6 +98,9 @@
       }
     </style>
     <script>
+      try {
+        if (localStorage.softLight === 'on') document.documentElement.classList.add('soft-light')
+      } catch {}
       function bootFailed() {
         document.documentElement.classList.add('boot-failed')
       }
@@ -189,6 +196,7 @@
       <form method="dialog">
         <h2 id="panelTitle">家长设置</h2>
         <label>游戏音效<input id="audio" type="checkbox" role="switch" /></label>
+        <label>柔和护眼模式<input id="soft-light" type="checkbox" role="switch" /></label>
         <label id="fullRow">全屏游戏<input id="full" type="checkbox" role="switch" /></label>
         <div id="learn-options">
           <strong>宝宝识物</strong>

@@ -673,7 +673,7 @@
     order: -1;
   }
 }
-@media (max-height: 680px) {
+@media (max-height: 815px) {
   #panel:has(#learn-options:not([hidden])) .advice {
     display: none;
   }
@@ -692,10 +692,11 @@
   }
   #learn-options {
     grid-column: 2;
-    grid-row: 1/6;
+    grid-row: 1/7;
     margin: 0;
   }
-  #panel #learn-options label {
+  #panel #learn-options label,
+  #panel label {
     padding: 4px 0;
   }
   #learn-options strong {

@@ -33,6 +33,7 @@ const games = [
 const el = (id: string) => document.getElementById(id)!
 const panel = el('panel') as HTMLDialogElement
 const audio = el('audio') as HTMLInputElement,
+  softLight = el('soft-light') as HTMLInputElement,
   full = el('full') as HTMLInputElement
 const stage = el('stage'),
   surface = el('surface'),
@@ -60,6 +61,7 @@ let quality = 1,
   windowStart = 0,
   count = 0,
   nextFrame = 0
+softLight.checked = document.documentElement.classList.contains('soft-light')
 audio.checked = full.checked = true
 try {
   audio.checked = localStorage.sound !== 'off'
@@ -67,11 +69,13 @@ try {
 } catch {}
 const options = learnOptions()
 function sync() {
+  document.documentElement.classList.toggle('soft-light', softLight.checked)
   el('sound')
     .querySelector('use')!
     .setAttribute('href', audio.checked ? '#vol' : '#mute')
   el('sound').setAttribute('aria-label', audio.checked ? '关闭声音' : '开启声音')
   try {
+    localStorage.softLight = softLight.checked ? 'on' : 'off'
     localStorage.sound = audio.checked ? 'on' : 'off'
     localStorage.full = full.checked ? 'on' : 'off'
   } catch {}
@@ -138,6 +142,8 @@ for (let i = 0; i < 133; i++) {
   s.style.cssText = `top:${Math.random() * 100}%;left:${Math.random() * 100}%;width:${d}px;height:${d}px;opacity:${0.22 + 0.68 * Math.random()}`
   el('stars').append(s)
 }
+// Deep links need the picture first. Covers can wait until the lobby is visible.
+const deferredCovers: (() => Promise<void>)[] = []
 for (const entry of games) {
   const card = document.createElement('article')
   card.className = 'card'
@@ -170,7 +176,8 @@ for (const entry of games) {
     void start(entry)
   }
   el('games').append(card)
-  void loadCover()
+  if (location.hash === '#learn') deferredCovers.push(loadCover)
+  else void loadCover()
 }
 el('fullRow').hidden = !document.fullscreenEnabled
 function toggleFull(on: boolean) {
@@ -396,6 +403,7 @@ function goHome() {
   stage.hidden = true
   el('lobby').hidden = false
   document.body.className = ''
+  for (const cover of deferredCovers.splice(0)) void cover()
   toggleFull(false)
 }
 el('homeBtn').onclick = el('load-home').onclick = goHome
@@ -410,6 +418,7 @@ el('sound').onclick = () => {
   toggleSound()
 }
 audio.onchange = toggleSound
+softLight.onchange = sync
 full.onchange = () => {
   sync()
   if (current) toggleFull(full.checked)
@@ -491,5 +500,9 @@ function openFromLink() {
 openFromLink()
 window.addEventListener('hashchange', openFromLink)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  void navigator.serviceWorker.register('./sw.js').catch(() => {})
+  void navigator.serviceWorker
+    .register('./sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then((reg) => reg.active?.postMessage({ type: 'prepare-games' }))
+    .catch(() => {})
 }

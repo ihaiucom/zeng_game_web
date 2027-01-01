@@ -20,8 +20,10 @@ export function narrator(unlock: () => AudioContext | undefined) {
   let current: AbortController | undefined
   const synth = window.speechSynthesis
   synth?.getVoices()
-  const ctx = unlock()
-  if (ctx) void preload(ctx).catch(() => {})
+  function prepare() {
+    const ctx = unlock()
+    if (ctx) void preload(ctx).catch(() => {})
+  }
 
   function stop() {
     current?.abort()
@@ -139,5 +141,5 @@ export function narrator(unlock: () => AudioContext | undefined) {
     }
     void run()
   }
-  return { read, stop }
+  return { read, stop, prepare }
 }

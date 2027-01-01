@@ -11,7 +11,7 @@ function version(file) {
       const cache = await caches.open(store)
       const hit = await cache.match(key(file))
       if (hit) return hit
-      const response = await fetch(new URL(file, base), { cache: 'reload' })
+      const response = await fetch(new URL(file, base), { cache: 'no-cache' })
       if (!response.ok || response.redirected) throw Error(file)
       await cache.put(key(file), response.clone())
       return response
@@ -22,6 +22,7 @@ function version(file) {
 }
 
 const artwork = /^art\/learn\/(real-)?(fruit|veg|animal)\d+\.webp$/
+const shared = files.filter((file) => file.startsWith('art/') && !artwork.test(file))
 async function save(files, progress) {
   let next = 0,
     done = 0
@@ -37,7 +38,7 @@ async function save(files, progress) {
 // Install a complete shell before a new release takes over. Neither set of
 // picture-book pages is requested by the installer.
 self.addEventListener('install', (event) => {
-  event.waitUntil(save(files.filter((file) => !artwork.test(file))))
+  event.waitUntil(save(files.filter((file) => !file.startsWith('art/'))))
 })
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -59,6 +60,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(version(file).catch(() => fetch(req)))
 })
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'prepare-games') {
+    // A slow scene or sound download shouldn't prevent offline startup.
+    event.waitUntil(save(shared).catch(() => {}))
+    return
+  }
   if (event.data?.type === 'seen-page') {
     const file = event.data.file
     if (Object.hasOwn(revisions, file) && artwork.test(file)) {
@@ -72,6 +78,8 @@ self.addEventListener('message', (event) => {
     (file) => artwork.test(file) && file.includes('/real-') === event.data.real,
   )
   event.waitUntil(
-    save(chosen, (done, total) => send({ done, total })).catch(() => send({ error: true })),
+    save(shared, () => send({ preparing: true }))
+      .then(() => save(chosen, (done, total) => send({ done, total })))
+      .catch(() => send({ error: true })),
   )
 })

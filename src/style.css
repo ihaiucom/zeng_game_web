@@ -176,6 +176,8 @@ h1:after {
   width: 100%;
 }
 .card {
+  position: relative;
+  font-weight: 700;
   --accent: #ef5b60;
   --shade: #c83c51;
   --base: #fff2e6;
@@ -201,12 +203,73 @@ h1:after {
   --shade: #7043c9;
   --base: #f8f2ff;
 }
-.card img {
-  display: block;
+.cover {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
   width: 100%;
   aspect-ratio: 4/3;
-  object-fit: cover;
+  background: radial-gradient(ellipse at 50% 120%, #715ac8, #28256d);
   border-radius: 26px 26px 0 0;
+}
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  object-fit: cover;
+}
+.launch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.readout:has(.percent:empty) {
+  justify-content: center;
+}
+.cover-load {
+  text-align: center;
+  width: min(82%, 200px);
+  color: white;
+  font-size: clamp(12px, 1.25vw, 16px);
+}
+.cover-load progress {
+  margin-top: 9px;
+  height: 7px;
+}
+.retry {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 44px;
+  margin: 12px auto 3px;
+  background: #ffdf75;
+  color: #282048;
+  border-radius: 28px;
+  padding: 0 24px;
+  box-shadow: 0 3px #e9a648;
+}
+.retry:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px #e9a648;
+}
+.retry:before {
+  content: '↻';
+  font-size: 1.3em;
+}
+.cover-load .retry {
+  font-size: 14px;
+  padding: 0 14px;
+  margin-top: 6px;
 }
 .card section {
   display: flex;
@@ -226,7 +289,7 @@ h1:after {
   font-size: clamp(13px, 1.08vw, 18px);
   font-weight: 500;
 }
-.card i {
+.launch {
   display: grid;
   place-items: center;
   width: clamp(44px, 4.2vw, 64px);
@@ -243,7 +306,7 @@ h1:after {
   height: 46%;
 }
 @media (hover: hover) {
-  .card:hover {
+  .card:hover:not(:has(.retry:not([hidden]))) {
     transform: translateY(-9px);
   }
 }
@@ -284,8 +347,37 @@ canvas {
 #loading {
   display: grid;
   place-items: center;
-  pointer-events: none;
-  background: #211c5b;
+  background: radial-gradient(ellipse at bottom, #5145aa, #1a174d);
+}
+.loader {
+  text-align: center;
+  width: min(76%, 320px);
+  color: #e5e2ff;
+  font-size: 16px;
+}
+.loader strong {
+  display: block;
+  font-size: 28px;
+  margin: 12px 0 24px;
+  color: white;
+}
+.loader .retry {
+  min-height: 50px;
+  width: min(100%, 208px);
+  margin-top: 24px;
+  font-size: 18px;
+}
+#load-home {
+  margin-top: 10px;
+  padding: 12px 20px;
+}
+@media (max-height: 400px) {
+  .loader .load-star {
+    display: none;
+  }
+  .loader strong {
+    margin: 0 0 12px;
+  }
 }
 #gate {
   position: absolute;
@@ -441,7 +533,7 @@ dialog button {
       0 5px 0 #c6c3ff,
       0 13px 18px #130d496e;
   }
-  .card img {
+  .cover {
     width: 40%;
     aspect-ratio: 1.05;
     border-radius: 20px 0 0 20px;
@@ -457,7 +549,7 @@ dialog button {
   .card small {
     font-size: clamp(11px, 3vw, 14px);
   }
-  .card i {
+  .launch {
     width: clamp(30px, 9vw, 42px);
   }
   .planet {
@@ -523,7 +615,7 @@ dialog button {
   #games {
     gap: 16px;
   }
-  .card img {
+  .cover {
     height: clamp(98px, 18svh, 132px);
     aspect-ratio: auto;
   }
@@ -574,7 +666,7 @@ dialog button {
     border-width: 4px;
     border-radius: 21px;
   }
-  .card img {
+  .cover {
     width: 100%;
     height: clamp(95px, 35svh, 178px);
     border-radius: 16px 16px 0 0;
@@ -588,7 +680,7 @@ dialog button {
   .card b {
     font-size: 18px;
   }
-  .card i {
+  .launch {
     width: 30px;
   }
   .tip {

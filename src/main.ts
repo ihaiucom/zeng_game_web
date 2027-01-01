@@ -4,7 +4,14 @@ import { pixelRatio } from './math'
 import { draw } from './draw'
 import { bubbles } from './bubbles'
 import { pond } from './pond'
+import { loadArt, meter } from './load'
+import style from './style.css?inline'
 
+// One external request for both script and styles. The inline boot screen stays
+// available during a slow connection or when the module can't be downloaded.
+const sheet = document.createElement('style')
+sheet.textContent = style
+document.head.append(sheet)
 const games = [
   { id: 'draw', name: '手指涂鸦', desc: '划一划，画出彩虹', bg: '', make: draw },
   { id: 'pond', name: '锦鲤池', desc: '拍一拍，小鱼游来', bg: 'water', make: pond },
@@ -16,7 +23,11 @@ const audio = el('audio') as HTMLInputElement,
   full = el('full') as HTMLInputElement
 const stage = el('stage'),
   surface = el('surface'),
-  gate = el('gate')
+  gate = el('gate'),
+  loading = el('loading'),
+  loader = meter(loading)
+const backgrounds = new Map<string, HTMLImageElement>()
+let attempt: AbortController | undefined
 const batch = new Batch(),
   points = new Map<number, Touch>()
 let screen: Awaited<ReturnType<typeof createRenderer>> | undefined
@@ -24,8 +35,7 @@ let game: Game | undefined, current: (typeof games)[number] | undefined
 let ctx: AudioContext | undefined,
   nextTone = 0,
   last = 0,
-  frameId = 0,
-  sequence = 0
+  frameId = 0
 let hold = 0,
   hintTimer = 0,
   locking = -1
@@ -81,15 +91,38 @@ for (let i = 0; i < 133; i++) {
   el('stars').append(s)
 }
 for (const entry of games) {
-  const card = document.createElement('button')
+  const card = document.createElement('article')
   card.className = 'card'
-  card.innerHTML = `<img alt="" src="./art/${entry.id}.webp"><section><div><b>${entry.name}</b><small>${entry.desc}</small></div><i><svg><use href="#play"/></svg></i></section>`
-  card.onclick = () => {
+  card.innerHTML = `
+    <div class="cover">
+      <div class="cover-load">
+        <div class="readout"><span class="status" role="status"></span><span class="percent"></span></div>
+        <progress max="100" aria-label="${entry.name}封面加载进度"></progress>
+        <button class="retry" aria-label="重试加载${entry.name}封面" hidden>重试</button>
+      </div>
+    </div>
+    <section><div><b>${entry.name}</b><small>${entry.desc}</small></div>
+      <button class="launch" aria-label="${entry.name}"><svg><use href="#play"/></svg></button>
+    </section>`
+  const cover = card.querySelector<HTMLElement>('.cover')!
+  const bar = meter(cover)
+  async function loadCover(retry = false) {
+    try {
+      const img = await loadArt(entry.id, (v) => bar.show('加载中', v), undefined, retry)
+      img.alt = ''
+      cover.replaceChildren(img)
+    } catch {
+      bar.fail('封面加载失败')
+    }
+  }
+  bar.retry.onclick = () => void loadCover(true)
+  card.querySelector<HTMLButtonElement>('.launch')!.onclick = () => {
     enable()
     toggleFull(full.checked)
     void start(entry)
   }
   el('games').append(card)
+  void loadCover()
 }
 el('fullRow').hidden = !document.fullscreenEnabled
 function toggleFull(on: boolean) {
@@ -146,48 +179,89 @@ function resume() {
   last = windowStart = count = nextFrame = 0
   frameId = requestAnimationFrame(tick)
 }
-async function start(entry: (typeof games)[number], compat = false) {
+async function start(entry: (typeof games)[number], compat = false, retry = false) {
+  attempt?.abort()
+  const controller = new AbortController()
+  attempt = controller
+  const { signal } = controller
+  cancelAnimationFrame(frameId)
+  releaseAll()
+  game = undefined
   current = entry
-  const token = ++sequence
   document.body.className = 'playing'
   el('lobby').hidden = true
   stage.hidden = false
-  el('loading').hidden = false
-  el('loading').textContent = '马上就好…'
-  const img = new Image()
-  try {
-    if (entry.bg) {
-      img.src = `./art/${entry.bg}.webp`
-      await img.decode()
+  el('loading-title').textContent = entry.name
+  el('load-home').hidden = true
+  loading.hidden = false
+  let preparing = false
+  let timer: number | undefined
+
+  function fail() {
+    if (signal.aborted) return
+    controller.abort()
+    game = undefined
+    if (preparing) {
+      screen?.renderer.dispose()
+      screen = undefined
     }
-    if (token !== sequence) return
-    if (!screen) {
-      const display = await createRenderer(
-        surface,
-        () => {
-          screen = undefined
-          if (current) {
-            game = undefined
-            void start(current, true)
-          }
+    loader.fail(preparing ? '画面启动失败，请重试' : '场景加载失败，请检查网络')
+    el('load-home').hidden = false
+    loader.retry.onclick = () => void start(entry, compat || preparing, true)
+  }
+  try {
+    let img = backgrounds.get(entry.bg)
+    if (entry.bg && !img) {
+      img = await loadArt(
+        entry.bg,
+        (fraction) => {
+          if (signal.aborted) return
+          // The last 20% covers decoding, GPU setup and the first frame.
+          loader.show('正在加载场景', fraction === null ? null : fraction * 0.8)
         },
-        compat,
+        signal,
+        retry,
       )
-      if (token !== sequence) {
+      if (signal.aborted) return
+      backgrounds.set(entry.bg, img)
+    }
+    preparing = true
+    loader.show('正在准备画面', entry.bg ? 0.85 : null)
+    timer = window.setTimeout(fail, 20000)
+    if (!screen) {
+      const display = await createRenderer(() => {
+        if (screen !== display) return
+        screen = undefined
+        if (current) void start(current, true)
+      }, compat)
+      if (signal.aborted) {
         display.renderer.dispose()
         return
       }
       screen = display
+      surface.replaceChildren(display.canvas)
     }
+    loader.show('正在绘制画面', 0.95)
     const atlas = new Atlas()
-    game = entry.make(atlas, play, img)
+    game = entry.make(atlas, play, img ?? new Image())
     quality = 1
     screen.renderer.upload(atlas)
     resize()
-    el('loading').hidden = true
+    batch.used = 0
+    game.frame(batch, 0)
+    screen.renderer.render(batch)
+    clearTimeout(timer)
+    loader.show('准备好了', 1)
+    await new Promise(requestAnimationFrame)
+    if (!signal.aborted) loading.hidden = true
   } catch (err) {
-    console.error(err)
-    el('loading').textContent = '加载失败，请长按右上角小锁返回大厅后重试'
+    if (!signal.aborted) {
+      console.error(err)
+      fail()
+    }
+  } finally {
+    clearTimeout(timer)
+    if (attempt === controller) attempt = undefined
   }
 }
 function cancelHold() {
@@ -212,18 +286,21 @@ el('settings').onclick = settings
 panel.onclose = () => {
   if (current) resume()
 }
-el('homeBtn').onclick = () => {
-  sequence++
+function goHome() {
+  attempt?.abort()
+  attempt = undefined
   releaseAll()
-  panel.close()
+  if (panel.open) panel.close()
   current = undefined
   game = undefined
   cancelAnimationFrame(frameId)
+  loading.hidden = true
   stage.hidden = true
   el('lobby').hidden = false
   document.body.className = ''
   toggleFull(false)
 }
+el('homeBtn').onclick = el('load-home').onclick = goHome
 function toggleSound() {
   sync()
   enable()
@@ -293,3 +370,7 @@ document.addEventListener('visibilitychange', () => {
   releaseAll()
   if (!document.hidden) resume()
 })
+
+clearTimeout((window as Window & { bootTimer?: number }).bootTimer)
+el('boot').remove()
+el('lobby').hidden = false

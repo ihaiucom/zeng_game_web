@@ -6,7 +6,104 @@
     <meta name="theme-color" content="#1b1852" />
     <title>星星游乐园 · 亲子小游戏</title>
     <link rel="icon" href="./star.svg" />
-    <link rel="stylesheet" href="./src/style.css" />
+    <!-- Keep the recovery UI usable even if the application bundle never arrives. -->
+    <style>
+      [hidden],
+      .boot-error,
+      .boot-failed .boot-wait {
+        display: none !important;
+      }
+      .boot-failed .boot-error {
+        display: block !important;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(ellipse at bottom, #5145aa, #1a174d);
+        color: white;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        font:
+          600 17px system-ui,
+          sans-serif;
+      }
+      #boot button {
+        display: block;
+        margin: 16px auto 0;
+        padding: 12px 36px;
+        border-radius: 32px;
+        border: 0;
+        background: #ffde75;
+        color: #29204e;
+        font: inherit;
+        cursor: pointer;
+      }
+      .load-star {
+        color: #ffe075;
+        font-size: 58px;
+        text-shadow:
+          0 4px #ed9943,
+          0 0 24px #ffdb7055;
+      }
+      progress {
+        display: block;
+        appearance: none;
+        -webkit-appearance: none;
+        border: 0;
+        border-radius: 99px;
+        width: 100%;
+        height: 10px;
+        margin: 14px 0 0;
+        overflow: hidden;
+        background: #ffffff36;
+        color: #ffdf75;
+      }
+      progress::-webkit-progress-bar {
+        background: transparent;
+      }
+      progress::-webkit-progress-value {
+        border-radius: 99px;
+        background: #ffdf75;
+      }
+      progress::-moz-progress-bar {
+        border-radius: 99px;
+        background: #ffdf75;
+      }
+      progress:indeterminate {
+        background:
+          linear-gradient(90deg, #ffdf75, #ffdf75) no-repeat,
+          #ffffff36;
+        background-size: 35% 100%;
+        animation: travel 1s ease-in-out alternate infinite;
+      }
+      @keyframes travel {
+        from {
+          background-position: 0%;
+        }
+        to {
+          background-position: 100%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        progress:indeterminate {
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      function bootFailed() {
+        document.documentElement.classList.add('boot-failed')
+      }
+      window.addEventListener(
+        'error',
+        function (event) {
+          if (event.target instanceof HTMLScriptElement) bootFailed()
+        },
+        true,
+      )
+      window.bootTimer = setTimeout(bootFailed, 25000)
+    </script>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -31,7 +128,17 @@
         />
       </symbol>
     </svg>
-    <div id="lobby">
+    <div id="boot" role="status">
+      <div>
+        <div class="load-star" aria-hidden="true">★</div>
+        <div class="boot-wait">正在打开星星游乐园<progress aria-label="打开游乐园"></progress></div>
+        <div class="boot-error">
+          大厅加载失败，请检查网络
+          <button type="button" onclick="location.reload()">重试</button>
+        </div>
+      </div>
+    </div>
+    <div id="lobby" hidden>
       <div class="sky" aria-hidden="true">
         <div id="stars"></div>
         <div class="planet"></div>
@@ -58,7 +165,18 @@
     </div>
     <section id="stage" aria-label="游戏区" hidden>
       <div id="surface"></div>
-      <div id="loading" role="status">马上就好…</div>
+      <div id="loading" hidden>
+        <div class="loader">
+          <div class="load-star" aria-hidden="true">★</div>
+          <strong id="loading-title"></strong>
+          <div class="readout">
+            <span class="status" role="status"></span><span class="percent"></span>
+          </div>
+          <progress max="100" aria-label="游戏加载进度"></progress>
+          <button class="retry" hidden>重试</button>
+          <button id="load-home" hidden>返回大厅</button>
+        </div>
+      </div>
       <button id="gate" aria-label="长按两秒打开家长设置">
         <svg><use href="#lock" /></svg>
         <svg class="progress" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" pathLength="1" /></svg>

@@ -283,7 +283,7 @@ function glRenderer(canvas: HTMLCanvasElement, onLost: () => void): Renderer {
   }
 }
 
-export async function createRenderer(mount: HTMLElement, onLost: () => void, forceGL = false) {
+export async function createRenderer(onLost: () => void, forceGL = false) {
   let canvas = document.createElement('canvas')
   let renderer: Renderer
   try {
@@ -293,6 +293,5 @@ export async function createRenderer(mount: HTMLElement, onLost: () => void, for
     canvas = document.createElement('canvas')
     renderer = glRenderer(canvas, onLost)
   }
-  mount.replaceChildren(canvas)
   return { renderer, canvas }
 }

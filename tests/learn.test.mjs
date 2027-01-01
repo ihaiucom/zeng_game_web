@@ -34,7 +34,7 @@ test('each picture has a fact, matching art in both styles and an effect for eac
   assert.equal(Object.keys(clips).length, 17)
   for (const [name, clip] of Object.entries(clips)) {
     assert.ok(names.has(name))
-    for (const voice of ['soft']) {
+    for (const voice of ['soft', 'baby']) {
       for (const part of [0, 1, 2, 'fact']) {
         const url = recording(voice, name, part)
         if (part === 'fact' && !clip.fact) assert.equal(url, undefined)

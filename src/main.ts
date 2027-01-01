@@ -67,7 +67,7 @@ try {
   audio.checked = localStorage.sound !== 'off'
   full.checked = localStorage.full !== 'off'
 } catch {}
-const options = learnOptions()
+const options = learnOptions(audio)
 function sync() {
   document.documentElement.classList.toggle('soft-light', softLight.checked)
   el('sound')
@@ -358,6 +358,7 @@ function cancelHold() {
 function releaseAll() {
   for (const id of points.keys()) game?.release(id)
   points.clear()
+  options.stopPreview()
   book?.pause()
   game?.pause?.()
   silence()
@@ -376,6 +377,7 @@ function settings() {
 }
 el('settings').onclick = settings
 panel.onclose = () => {
+  options.stopPreview()
   book?.refresh()
   if (current) resume()
 }
@@ -403,6 +405,7 @@ function goHome() {
 el('homeBtn').onclick = el('load-home').onclick = goHome
 function toggleSound() {
   sync()
+  options.syncSound()
   if (!audio.checked) silence()
   enable()
   play(440)

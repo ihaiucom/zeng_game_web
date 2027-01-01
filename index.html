@@ -199,7 +199,13 @@
         <label>柔和护眼模式<input id="soft-light" type="checkbox" role="switch" /></label>
         <label id="fullRow">全屏游戏<input id="full" type="checkbox" role="switch" /></label>
         <div id="learn-options" hidden>
-          <strong>宝宝识物</strong>
+          <strong>朗读音色</strong>
+          <div class="book-voices" role="group" aria-label="朗读音色">
+            <button type="button" data-voice="soft" aria-pressed="true">温柔女声</button>
+            <button type="button" data-voice="baby" aria-pressed="false">宝宝音</button>
+            <button type="button" id="voice-preview"><svg aria-hidden="true"><use href="#vol"/></svg><span>试听</span></button>
+          </div>
+          <small id="voice-info" role="status"></small>
           <label>名称连读三遍<input id="repeat" type="checkbox" role="switch" checked /></label>
           <label>介绍小知识<input id="facts" type="checkbox" role="switch" checked /></label>
           <label>动物叫声和活动声<input id="calls" type="checkbox" role="switch" checked /></label>

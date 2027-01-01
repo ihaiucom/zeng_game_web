@@ -1,5 +1,6 @@
 import { categories, pageSize, pictures, type Category, type Picture } from './picture-book'
 import { narrator } from './learn-audio'
+import type { Voice } from './learn-clips'
 import styles from './learn.css?inline'
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement
@@ -17,7 +18,7 @@ function saved(key: string) {
   }
 }
 
-export function learnOptions() {
+export function learnOptions(audio: HTMLInputElement) {
   const sheet = document.createElement('style')
   sheet.textContent = styles
   document.head.append(sheet)
@@ -29,12 +30,56 @@ export function learnOptions() {
   }
   const cache = document.querySelector<HTMLButtonElement>('#save-style')!
   const info = document.getElementById('save-info')!
+  const savedVoice = saved('voice')
+  const voice = narrator(savedVoice === 'baby' ? 'baby' : 'soft')
+  const choices = document.querySelectorAll<HTMLButtonElement>('[data-voice]')
+  const preview = document.querySelector<HTMLButtonElement>('#voice-preview')!
+  const previewLabel = preview.querySelector('span')!
+  const voiceInfo = document.getElementById('voice-info')!
+  let previewing = false
+  function syncSound(): void {
+    if (!audio.checked && previewing) return stopPreview()
+    preview.disabled = !audio.checked
+    voiceInfo.textContent = !audio.checked
+      ? '开启游戏音效后可以试听。'
+      : '未配音的内容使用设备普通话朗读。'
+    choices.forEach((button) =>
+      button.setAttribute('aria-pressed', String(button.dataset.voice === voice.selected)),
+    )
+  }
+  function stopPreview() {
+    if (!previewing) return
+    previewing = false
+    voice.stop()
+    previewLabel.textContent = '试听'
+    syncSound()
+  }
+  preview.onclick = () => {
+    if (previewing) return stopPreview()
+    previewing = true
+    previewLabel.textContent = '停止'
+    voiceInfo.textContent = '试听中 · 苹果'
+    voice.read(pictures.fruit[0], options.repeat.checked, false, false, (state) => {
+      if (state === 'loading') voiceInfo.textContent = '正在加载配音…'
+      if (state === 'name') voiceInfo.textContent = '试听中 · 苹果'
+      if (state === 'end' || state === 'silent') stopPreview()
+      if (state === 'silent') voiceInfo.textContent = '没有听到声音？请检查设备的普通话语音。'
+    })
+  }
   const status = () => {
-    info.textContent = cache.hidden
-      ? '扩展朗读使用设备普通话语音。'
-      : '离线保存所选画风，约 4 MB。扩展朗读使用设备普通话语音。'
+    info.textContent = cache.hidden ? '' : '离线保存所选画风、配音和动物音效。'
     cache.textContent = options.real.checked ? '缓存全部实物图' : '缓存全部插画'
   }
+  choices.forEach((button) => {
+    button.onclick = () => {
+      stopPreview()
+      voice.select(button.dataset.voice as Voice)
+      remember('voice', voice.selected)
+      syncSound()
+      status()
+    }
+  })
+  syncSound()
   for (const option of Object.values(options)) {
     const value = saved(option.id)
     if (value !== null) option.checked = value === 'on'
@@ -43,11 +88,11 @@ export function learnOptions() {
       if (option === options.real) status()
     }
   }
-  status()
   cache.hidden = !('serviceWorker' in navigator) || !import.meta.env.PROD
-  if (cache.hidden) info.textContent = '扩展朗读使用设备普通话语音。'
+  status()
   cache.onclick = async () => {
     cache.disabled = options.real.disabled = true
+    choices.forEach((button) => (button.disabled = true))
     info.textContent = '正在准备离线缓存…'
     const channel = new MessageChannel()
     void navigator.storage?.persist?.().catch(() => {})
@@ -56,8 +101,9 @@ export function learnOptions() {
       clearTimeout(timer)
       channel.port1.close()
       cache.disabled = options.real.disabled = false
+      choices.forEach((button) => (button.disabled = false))
       info.textContent = success
-        ? '当前画风的全部图卡已缓存，可离线打开。'
+        ? '全部图卡和所选声音已缓存，可离线打开。'
         : '未能缓存全部图卡，请联网后重试。'
     }
     const reset = () => {
@@ -77,14 +123,15 @@ export function learnOptions() {
     }
     try {
       const registration = await navigator.serviceWorker.ready
-      registration.active?.postMessage({ type: 'save-pictures', real: options.real.checked, voice: 'soft' }, [
-        channel.port2,
-      ])
+      registration.active?.postMessage(
+        { type: 'save-pictures', real: options.real.checked, voice: voice.selected },
+        [channel.port2],
+      )
     } catch {
       done(false)
     }
   }
-  return options
+  return { ...options, voice, stopPreview, syncSound }
 }
 
 const icons = {
@@ -138,7 +185,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
     caption = el('.book-caption'),
     grid = el('.book-grid')
   const index = el<HTMLDialogElement>('.book-index')
-  const voice = narrator('soft')
+  const voice = options.voice
   let category: Category = 'fruit'
   const pages = { fruit: 0, veg: 0, animal: 0 }
   for (const k of keys) {

@@ -1,3 +1,4 @@
+import { animalPlayer } from './animal-player'
 import { categories, pageSize, pictures, type Category, type Picture } from './picture-book'
 import { narrator } from './learn-audio'
 import { isChildVoice, referenceName, speakerLabel, type Voice } from './learn-clips'
@@ -26,6 +27,7 @@ export function learnOptions(audio: HTMLInputElement) {
     repeat: input('repeat'),
     facts: input('facts'),
     calls: input('calls'),
+    movies: input('movies'),
     real: input('real'),
   }
   const cache = document.querySelector<HTMLButtonElement>('#save-style')!
@@ -231,6 +233,17 @@ function icon(category: Category) {
 }
 const arrow =
   '<svg viewBox="0 0 30 30" aria-hidden="true"><path stroke-width="5" d="M19 5 9 15l10 10"/></svg>'
+const activity: Record<string, string> = {
+  bubbles: '水泡声',
+  splash: '水花声',
+  hooves: '蹄声',
+  steps: '脚步声',
+  wings: '振翅声',
+  leaves: '沙沙声',
+  hop: '跳跃声',
+  nibble: '咀嚼声',
+  peck: '啄木声',
+}
 type Options = ReturnType<typeof learnOptions>
 
 export function pictureGame(options: Options, sound: () => boolean) {
@@ -258,6 +271,28 @@ export function pictureGame(options: Options, sound: () => boolean) {
         <button class="book-next" aria-label="下一页">${arrow}</button>
       </div>
     </div>
+    <section class="movie-stage" aria-label="动物小短片" hidden>
+      <div class="movie-paper">
+        <button type="button" class="movie-screen" aria-label="暂停画面">
+          <video muted playsinline loop preload="none" disablepictureinpicture></video>
+          <canvas width="800" height="500" aria-hidden="true" hidden></canvas>
+          <span class="movie-message" hidden></span>
+        </button>
+        <div class="movie-text">
+          <div class="movie-heading">
+            <strong></strong>
+            <button type="button" class="movie-return">${icon('animal')}回图卡</button>
+          </div>
+          <p class="movie-fact"></p>
+          <div class="movie-note" role="status"></div>
+          <div class="movie-buttons">
+            <button type="button" aria-label="上一只动物" class="movie-prev">${arrow}</button>
+            <button type="button" class="movie-repeat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 2 8M4 4v6h6" /></svg>再看一遍</button>
+            <button type="button" aria-label="下一只动物" class="movie-next">${arrow}</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <dialog class="book-index" aria-label="图鉴">
       <div><strong></strong><button aria-label="关闭图鉴">×</button></div>
       <section></section>
@@ -270,6 +305,15 @@ export function pictureGame(options: Options, sound: () => boolean) {
     caption = el('.book-caption'),
     grid = el('.book-grid')
   const index = el<HTMLDialogElement>('.book-index')
+  const play = el('.book-play')
+  const stage = el('.movie-stage')
+  const screen = el<HTMLButtonElement>('.movie-screen')
+  const message = el('.movie-message')
+  const movie = el<HTMLVideoElement>('video')
+  const movieNote = el('.movie-note')
+  const back = el<HTMLButtonElement>('.movie-return')
+  let movieIndex = 0
+  const player = animalPlayer(screen, movie, message)
   const voice = options.voice
   let category: Category = 'fruit'
   const pages = { fruit: 0, veg: 0, animal: 0 }
@@ -284,6 +328,11 @@ export function pictureGame(options: Options, sound: () => boolean) {
   let resetPose = 0
   function pause() {
     voice.stop()
+    if (!stage.hidden) {
+      player.stop()
+      stage.hidden = true
+      play.hidden = false
+    }
     clearTimeout(resetPose)
     selected?.classList.remove('talking', 'pose')
     if (index.open) index.close()
@@ -293,13 +342,67 @@ export function pictureGame(options: Options, sound: () => boolean) {
     caption.hidden = !message
     caption.textContent = message
   }
+  function openMovie(position: number) {
+    pause()
+    const animals = pictures.animal
+    movieIndex = (position + animals.length) % animals.length
+    const item = animals[movieIndex]
+    markSeen(item)
+    play.hidden = true
+    stage.hidden = false
+    el('.movie-heading strong').textContent = item.name
+    el('.movie-fact').textContent = options.facts.checked ? item.fact : ''
+    movie.setAttribute('aria-label', item.fact)
+    movieNote.textContent = sound() ? '' : '已静音 · 长按右上角小锁可开启声音'
+    if (sound()) {
+      voice.read(
+        item,
+        options.repeat.checked,
+        options.facts.checked,
+        options.calls.checked,
+        (state) => {
+          if (state === 'effect')
+            movieNote.textContent = activity[item.sound!] ?? item.name + '的叫声'
+          else if (state === 'silent') movieNote.textContent = '请在设置中测试手机系统朗读'
+          else if (state === 'no-effect') movieNote.textContent = '音效没能播放，点「再看一遍」重试'
+          else movieNote.textContent = state === 'loading' ? '正在加载声音…' : ''
+        },
+      )
+    }
+    player.start(item.movie!)
+    back.focus({ preventScroll: true })
+  }
+  back.onclick = () => {
+    const page = Math.floor(movieIndex / pageSize)
+    if (page !== pages.animal) {
+      pages.animal = page
+      remember('animal', String(page))
+      show(movieIndex % pageSize)
+    } else {
+      pause()
+      selected?.classList.remove('chosen')
+      selected = grid.children[movieIndex % pageSize] as HTMLButtonElement
+      selected?.classList.add('chosen')
+      note('')
+    }
+    selected?.focus({ preventScroll: true })
+  }
+  el('.movie-prev').onclick = () => openMovie(movieIndex - 1)
+  el('.movie-next').onclick = () => openMovie(movieIndex + 1)
+  el('.movie-repeat').onclick = () => openMovie(movieIndex)
+  root.onkeydown = (event) => {
+    if (!stage.hidden && event.key === 'Escape') back.click()
+  }
+  function markSeen(item: Picture) {
+    if (seen.has(item.name)) return
+    seen.add(item.name)
+    remember('seen', [...seen].join(','))
+  }
   function respond(button: HTMLButtonElement, item: Picture) {
+    if (item.movie && options.movies.checked) return openMovie(pictures.animal.indexOf(item))
     pause()
     selected?.classList.remove('chosen')
-    if (!seen.has(item.name)) {
-      seen.add(item.name)
-      remember('seen', [...seen].join(','))
-    }
+    markSeen(item)
     selected = button
     button.classList.add('chosen')
     const tile = button.querySelector<HTMLElement>('.book-sprite')!
@@ -371,6 +474,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
       Array.from({ length: total }, (_, i) => `<i class="${p === i ? 'here' : ''}"></i>`).join('') +
       `<span>${p + 1} / ${total}</span>`
     grid.setAttribute('aria-label', `${categories[category]} 第${p + 1}页`)
+    grid.classList.toggle('movie-cards', category === 'animal' && options.movies.checked)
     const rows = category === 'animal' && p !== 0 ? 2 : 4
     grid.style.removeProperty('--page')
     grid.replaceChildren()
@@ -472,6 +576,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
     root,
     pause,
     refresh() {
+      grid.classList.toggle('movie-cards', category === 'animal' && options.movies.checked)
       if (real !== options.real.checked) {
         real = options.real.checked
         show()

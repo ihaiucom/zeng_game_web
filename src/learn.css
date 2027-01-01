@@ -245,6 +245,7 @@
   min-height: 0;
 }
 .book-card {
+  position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
@@ -296,6 +297,182 @@
   height: 0.78em;
   stroke-width: 2.5;
   color: #24ab9b;
+}
+.movie-cards .book-card::after {
+  content: '';
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  width: clamp(20px, 3.4vmin, 38px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #159f91 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M9 6L18 12 9 18Z'/%3E%3C/svg%3E") center/100%;
+  box-shadow: 0 2px 0 #08796e;
+  pointer-events: none;
+}
+.movie-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0 var(--side) clamp(12px, 3dvh, 36px);
+  container-type: size;
+}
+.movie-paper {
+  width: min(100cqw, max(50cqh, (100cqh - 210px) * 1.6), 1050px);
+  display: grid;
+  min-width: 0;
+  padding: clamp(6px, 1.1vmin, 14px);
+  border-radius: clamp(24px, 4vmin, 46px);
+  background: #fffdf4;
+  box-shadow: 0 7px #e7d5b2, 0 14px 28px #2c6b8138;
+  color: var(--ink);
+}
+.movie-screen {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  min-width: 0;
+  padding: 0;
+  border-radius: clamp(18px, 3.2vmin, 36px);
+  background: #9ddfec;
+}
+.movie-screen video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.movie-message {
+  z-index: 1;
+  color: white;
+  font-size: clamp(15px, 2.4vmin, 22px);
+  background: #15404ec9;
+  border-radius: 24px;
+  padding: 10px 22px;
+}
+.movie-text {
+  padding: clamp(10px, 2vmin, 24px) clamp(10px, 2.4vmin, 36px);
+  display: grid;
+  align-content: center;
+  text-align: center;
+}
+.movie-heading,
+.movie-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.movie-heading strong {
+  font-size: clamp(26px, 4.5vmin, 44px);
+  color: #274f57;
+  line-height: 1.25;
+}
+.movie-return {
+  border-radius: 22px;
+  height: 42px;
+  padding: 0 16px;
+  gap: 6px;
+  font-size: clamp(15px, 2vmin, 20px);
+  background: #ffedc4;
+  color: #924921;
+  box-shadow: 0 3px #f3c076;
+}
+.movie-text .movie-return svg {
+  width: 23px;
+  stroke: none;
+}
+.movie-fact {
+  margin: 12px 0 0;
+  font-size: clamp(17px, 2.7vmin, 28px);
+  line-height: 1.55;
+  text-align: left;
+}
+.movie-fact:empty {
+  margin: 0;
+}
+.movie-note {
+  min-height: 1.6em;
+  font-size: clamp(13px, 1.9vmin, 18px);
+  color: #247065;
+}
+.movie-buttons {
+  justify-content: center;
+  gap: clamp(10px, 2vw, 26px);
+}
+.movie-buttons button {
+  width: clamp(44px, 6vmin, 64px);
+  height: clamp(44px, 6vmin, 64px);
+  border-radius: 99px;
+  background: #119e94;
+  box-shadow: 0 4px #087971;
+  color: white;
+}
+.movie-buttons .movie-repeat {
+  width: auto;
+  padding: 0 clamp(12px, 2.6vmin, 28px);
+  color: #663619;
+  background: #ffcf55;
+  box-shadow: 0 4px #eb9635;
+  font-size: clamp(16px, 2.3vmin, 23px);
+}
+.movie-next svg {
+  transform: rotate(180deg);
+}
+.movie-text button:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+@media (orientation: portrait) and (min-height: 660px) {
+  .movie-text {
+    padding: clamp(18px, 3dvh, 28px) clamp(14px, 3.5vw, 34px);
+  }
+  .movie-fact {
+    font-size: clamp(19px, 3.2vmin, 29px);
+    line-height: 1.6;
+  }
+  .movie-note {
+    margin: 6px 0 12px;
+  }
+  .movie-buttons {
+    gap: 4vmin;
+  }
+  .movie-buttons button {
+    min-width: 52px;
+    height: clamp(52px, 8.5vmin, 74px);
+  }
+  .movie-buttons .movie-repeat {
+    font-size: clamp(17px, 3vmin, 25px);
+    padding: 0 5vmin;
+  }
+}
+@media (max-height: 650px) {
+  .movie-fact {
+    font-size: 16px;
+    line-height: 1.4;
+    margin-top: 6px;
+  }
+}
+@media (min-aspect-ratio: 6/5), (max-height: 510px) {
+  .movie-paper {
+    width: min(100cqw, 156cqh + clamp(250px, 32vw, 425px), 1390px);
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 32vw, 425px);
+    align-items: center;
+  }
+  .movie-text {
+    padding: 6px clamp(9px, 1.8vw, 28px);
+  }
+  .movie-heading strong {
+    font-size: clamp(22px, 3.6vw, 44px);
+  }
+  .movie-buttons {
+    gap: min(1.5vw, 14px);
+  }
+  .movie-note {
+    margin: 4px 0;
+  }
 }
 .book-art {
   position: relative;

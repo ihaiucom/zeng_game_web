@@ -1,19 +1,22 @@
 import { type Atlas, type Batch } from './renderer'
 import { rand, clamp, nearSegment, tau } from './math'
 import { background, Effects, soap, type Touch, type PlaySound, type Game } from './common'
+import { instruments, tints, shellSize } from './bubble-notes'
+import { crossedKeys, keyAt } from './music'
 
 type Orb = { x: number; y: number; r: number; vy: number; phase: number; kind: number; age: number }
-const tints = [0xffa8db, 0x9dffff, 0xffed95, 0xc5a9ff, 0xb2ffca]
 export function bubbles(a: Atlas, sound: PlaySound, img: HTMLImageElement): Game {
   const sea = background(a, img)
   let backdrop = sea
-  const bubbles = [310, 178, 18, 242, 110].map((h) => soap(a, h))
+  const bubbles = [310, 18, 110, 178, 242].map((h) => soap(a, h))
   const fx = new Effects(a),
     orbs: Orb[] = []
+  const music = instruments(a, fx, sound)
   const rings: { x: number; y: number; r: number; age: number }[] = []
   let w = 1,
     h = 1,
     unit = 0,
+    keyLine = 0,
     count = 0,
     time = 0,
     delay = 0
@@ -22,17 +25,18 @@ export function bubbles(a: Atlas, sound: PlaySound, img: HTMLImageElement): Game
     const x0 = x ?? rand(r, w - r)
     orbs.push({
       x: x0,
-      y: y ?? h + r,
+      y: y ?? keyLine,
       vy: rand(22, 46),
       r,
       phase: rand(0, tau),
-      kind: Math.floor(rand(0, 5)),
+      kind: keyAt(x0, w),
       age: 0,
     })
   }
   function resize(width: number, height: number) {
     w = width
     h = height
+    keyLine = h - shellSize(w, h) - 10
     // Keep the reef and the little octopus in frame without stretching them.
     const span = Math.min(1, w / h)
     backdrop = { ...sea, x: sea.x + (1 - span) * sea.w * 0.4, w: sea.w * span }
@@ -40,33 +44,52 @@ export function bubbles(a: Atlas, sound: PlaySound, img: HTMLImageElement): Game
     count = clamp(Math.round((w * h) / (unit * unit * 13)), 12, 36)
     orbs.length = 0
     rings.length = 0
+    music.reset()
     const cols = Math.max(2, Math.round(Math.sqrt((count * w) / h)))
     for (let i = 0; i < count; i++) {
       spawn(
         (((i % cols) + rand(0.34, 0.66)) * w) / cols,
-        ((Math.floor(i / cols) + rand(0.3, 0.7)) * h) / Math.ceil(count / cols),
+        ((Math.floor(i / cols) + rand(0.3, 0.7)) * keyLine) / Math.ceil(count / cols),
       )
     }
   }
   function touch(p: Touch, prev?: Touch) {
-    let popped = false
+    const key = keyAt(p.x, w)
+    const keys = prev ? crossedKeys(keyAt(prev.x, w), key) : []
+    if (p.y >= keyLine) {
+      if (!prev || (keys.length === 0 && prev.y < keyLine)) {
+        music.play(key, p.x, p.y, unit * 1.4)
+      } else {
+        for (const k of keys) music.play(k, ((k + 0.5) * w) / tints.length, p.y, unit * 1.4)
+      }
+      return
+    }
+    const hits: Orb[] = []
     for (let i = orbs.length - 1; i >= 0; i--) {
       const v = orbs[i]
-      if (!nearSegment(v, prev ?? p, p, v.r + 15)) continue
-      popped = true
+      if (v.y >= keyLine || !nearSegment(v, prev ?? p, p, Math.min(v.r, keyLine - v.y) + 15)) continue
+      hits.push(v)
       orbs.splice(i, 1)
       if (rings.length < 28) rings.push({ x: v.x, y: v.y, r: v.r, age: 0 })
       fx.burst(v.x, v.y, 12, tints[v.kind], v.r / 32)
       fx.burst(v.x, v.y, 6, 0xffffff, v.r / 32, bubbles[v.kind])
-      sound(840 - 5 * v.r, 'pop')
     }
-    if (!popped && !prev) {
+    // Traverse keys in swipe order, even when one pointer event spans many bubbles.
+    if (keys.length) {
+      for (const k of keys) {
+        const v = hits.find((o) => o.kind === k)
+        music.play(k, v?.x ?? ((k + 0.5) * w) / tints.length, v?.y ?? p.y, unit * 1.36)
+      }
+    } else if (hits.length) {
+      for (const v of hits) music.play(v.kind, v.x, v.y, v.r * 1.48)
+    }
+    if (!hits.length && !prev) {
       // Empty water is interactive too, even for a very short tap.
       if (orbs.length >= count + 5) orbs.shift()
-      spawn(p.x, p.y)
+      spawn(p.x, Math.min(p.y, keyLine - unit * 0.6))
       fx.burst(p.x, p.y, 10, 0xffefa4)
-      sound(390, 'drop')
-    } else if (!popped && prev && Math.hypot(p.x - prev.x, p.y - prev.y) > 3) {
+      music.play(key, p.x, p.y, unit * 1.36)
+    } else if (!hits.length && prev && Math.hypot(p.x - prev.x, p.y - prev.y) > 3) {
       fx.burst(p.x, p.y, 2, 0xbefaff, 0.55)
     }
   }
@@ -112,12 +135,22 @@ export function bubbles(a: Atlas, sound: PlaySound, img: HTMLImageElement): Game
       }
       v.x = clamp(v.x, v.r * 0.7, w - v.r * 0.7)
       if (v.y < -v.r) {
-        v.y = h + v.r
+        v.y = keyLine
         v.x = rand(v.r, w - v.r)
       }
       const k = 1 + 0.026 * Math.sin(v.phase + time * 2)
-      const d = v.r * 2 * Math.min(1, 0.3 + v.age * 3)
+      const d = Math.min(v.r * Math.min(1, 0.3 + v.age * 3), keyLine - v.y) * 2
+      v.kind = keyAt(v.x, w)
       b.sprite(bubbles[v.kind], v.x, v.y, d * k, d / k, 0.13 * Math.sin(time + v.phase))
+      b.sprite(
+        music.notes[v.kind],
+        v.x,
+        v.y,
+        d * 0.5,
+        d * 0.5,
+        0.16 * Math.sin(time * 2 + v.phase),
+        0.9,
+      )
     }
     for (let i = rings.length - 1; i >= 0; i--) {
       const v = rings[i],
@@ -130,6 +163,7 @@ export function bubbles(a: Atlas, sound: PlaySound, img: HTMLImageElement): Game
       b.sprite(fx.ring, v.x, v.y, d, d, 0, 0.72 * (1 - t))
     }
     fx.draw(b, dt)
+    music.render(b)
   }
-  return { resize, touch, frame, release() {} }
+  return { resize, touch, frame, pause: music.reset, release() {} }
 }

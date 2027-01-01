@@ -5,6 +5,7 @@ import { draw } from './draw'
 import { bubbles } from './bubbles'
 import { pond } from './pond'
 import { loadArt, meter } from './load'
+import { chime } from './music'
 import style from './style.css?inline'
 
 // One external request for both script and styles. The inline boot screen stays
@@ -15,7 +16,7 @@ document.head.append(sheet)
 const games = [
   { id: 'draw', name: '手指涂鸦', desc: '划一划，画出彩虹', bg: '', make: draw },
   { id: 'pond', name: '锦鲤池', desc: '拍一拍，小鱼游来', bg: 'water', make: pond },
-  { id: 'bubble', name: '戳泡泡', desc: '点一点，泡泡开花', bg: 'reef', make: bubbles },
+  { id: 'bubble', name: '戳泡泡', desc: '戳一戳，弹出音符', bg: 'reef', make: bubbles },
 ]
 const el = (id: string) => document.getElementById(id)!
 const panel = el('panel') as HTMLDialogElement
@@ -33,6 +34,7 @@ const batch = new Batch(),
 let screen: Awaited<ReturnType<typeof createRenderer>> | undefined
 let game: Game | undefined, current: (typeof games)[number] | undefined
 let ctx: AudioContext | undefined,
+  output: GainNode | undefined,
   nextTone = 0,
   last = 0,
   frameId = 0
@@ -61,25 +63,43 @@ function sync() {
 sync()
 function enable() {
   if (!audio.checked || !window.AudioContext) return
-  ctx ??= new AudioContext()
-  void ctx.resume().catch(() => {})
+  try {
+    ctx ??= new AudioContext({ latencyHint: 'interactive' })
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+  } catch {
+    // Browsers that restrict audio can still run all visual interactions.
+  }
 }
-const play: PlaySound = (freq, type = 'drop') => {
-  if (!ctx || !audio.checked || ctx.currentTime < nextTone) return
+function silence() {
+  if (!ctx || !output) return
+  const fading = output
+  output = undefined
+  fading.gain.setTargetAtTime(0, ctx.currentTime, 0.006)
+  window.setTimeout(() => fading.disconnect(), 45)
+  nextTone = 0
+}
+const play: PlaySound = (freq, type = 'drop', delay = 0, beat = 0) => {
+  if (!ctx || !audio.checked) return
+  if (!output) {
+    output = ctx.createGain()
+    output.connect(ctx.destination)
+  }
+  if (type === 'note') {
+    chime(ctx, output, freq, ctx.currentTime + delay, beat)
+    return
+  }
+  if (ctx.currentTime < nextTone) return
   const now = ctx.currentTime,
     o = ctx.createOscillator(),
     g = ctx.createGain()
   nextTone = now + (type === 'paint' ? 0.115 : 0.055)
-  const end = type === 'pop' ? 0.13 : 0.28
+  const end = 0.28
   o.frequency.value = freq
-  o.frequency.exponentialRampToValueAtTime(
-    freq * (type === 'paint' ? 1.06 : type === 'pop' ? 2.3 : 1.65),
-    now + end * 0.52,
-  )
+  o.frequency.exponentialRampToValueAtTime(freq * (type === 'paint' ? 1.06 : 1.65), now + end * 0.52)
   g.gain.setValueAtTime(0, now)
   g.gain.linearRampToValueAtTime(0.065, now + 0.008)
   g.gain.exponentialRampToValueAtTime(0.0001, now + end)
-  o.connect(g).connect(ctx.destination)
+  o.connect(g).connect(output)
   o.start()
   o.stop(now + end)
 }
@@ -272,6 +292,8 @@ function cancelHold() {
 function releaseAll() {
   for (const id of points.keys()) game?.release(id)
   points.clear()
+  game?.pause?.()
+  silence()
   cancelHold()
 }
 function settings() {
@@ -303,6 +325,7 @@ function goHome() {
 el('homeBtn').onclick = el('load-home').onclick = goHome
 function toggleSound() {
   sync()
+  if (!audio.checked) silence()
   enable()
   play(440)
 }
@@ -341,6 +364,7 @@ gate.onclick = (e) => {
 }
 surface.onpointerdown = (e) => {
   if (!game || e.button !== 0 || points.size >= 10) return
+  if (ctx?.state !== 'running') enable()
   cancelHold()
   surface.setPointerCapture(e.pointerId)
   const p = { id: e.pointerId, x: e.clientX, y: e.clientY }

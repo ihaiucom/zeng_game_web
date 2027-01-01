@@ -1,9 +1,15 @@
 import { Atlas, Batch, type Paint, type Tile } from './renderer'
 import { rand, tau, type Point } from './math'
 
-export type PlaySound = (frequency: number, shape?: 'drop' | 'pop' | 'paint') => void
+export type PlaySound = (
+  frequency: number,
+  shape?: 'drop' | 'note' | 'paint',
+  delay?: number,
+  beat?: number,
+) => void
 export type Touch = Point & { id: number }
 export type Game = {
+  pause?(): void
   idle?(): boolean
   resize(w: number, h: number): void
   touch(p: Touch, prev?: Touch): void

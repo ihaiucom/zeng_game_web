@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { createHash, webcrypto } from 'node:crypto'
 import { pictures, pageSize } from '../src/picture-book.ts'
+import { names as scenes } from '../src/animal-scenes.js'
 import {
   appleSample,
   clips,
@@ -92,6 +93,7 @@ test('each animal has a distinct fast-start video, other cards have none', () =>
     hashes.add(createHash('sha256').update(data).digest('hex'))
   }
   assert.equal(ids.size, pictures.animal.length)
+  assert.deepEqual([...ids], scenes)
   assert.equal(hashes.size, pictures.animal.length)
   for (const card of [...pictures.fruit, ...pictures.veg]) assert.equal(card.movie, undefined)
 })
@@ -301,7 +303,10 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     [1, 3].map((count) => scope + 'art/learn/audio/apple/pingguo-' + count + '.mp3'),
   )
   assert.ok(!calls.includes(scope + movie))
-  for (const [range, chunk] of [['bytes=0-1', 'ht'], ['bytes=2-', (scope + movie).slice(2)]]) {
+  for (const [range, chunk] of [
+    ['bytes=0-1', 'ht'],
+    ['bytes=2-', (scope + movie).slice(2)],
+  ]) {
     handlers.fetch({
       request: new Request(scope + movie, { headers: { range } }),
       respondWith: waitUntil,

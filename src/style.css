@@ -137,7 +137,7 @@ nav {
   background: #ffffff2e;
 }
 main {
-  width: min(87%, 1180px);
+  width: min(92%, 1410px);
   margin: auto;
   display: grid;
   justify-items: center;
@@ -171,8 +171,8 @@ h1:after {
 }
 #games {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(18px, 2.3vw, 38px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(17px, 1.65vw, 30px);
   width: 100%;
 }
 .card {
@@ -202,6 +202,11 @@ h1:after {
   --accent: #9665f2;
   --shade: #7043c9;
   --base: #f8f2ff;
+}
+.card:nth-child(4) {
+  --accent: #088bd8;
+  --shade: #1352b4;
+  --base: #e9f8ff;
 }
 .cover {
   display: grid;
@@ -275,11 +280,11 @@ h1:after {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: clamp(14px, 1.7vw, 25px);
+  padding: clamp(12px, 1.27vw, 22px);
 }
 .card b {
   display: block;
-  font-size: clamp(22px, 2.1vw, 34px);
+  font-size: clamp(20px, 1.75vw, 28px);
   font-weight: 900;
 }
 .card small {
@@ -292,7 +297,7 @@ h1:after {
 .launch {
   display: grid;
   place-items: center;
-  width: clamp(44px, 4.2vw, 64px);
+  width: clamp(40px, 3.7vw, 58px);
   aspect-ratio: 1;
   border-radius: 50%;
   color: white;
@@ -483,6 +488,22 @@ dialog button {
   background: #694adb;
   color: white;
 }
+@media (min-width: 741px) and (max-width: 1030px) {
+  main {
+    width: min(86%, 680px);
+    padding: 1vh 0 4vh;
+  }
+  #games {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+  h1 {
+    margin-bottom: 26px;
+  }
+  .tip {
+    margin-top: 30px;
+  }
+}
 @media (max-width: 740px) {
   header {
     padding: 20px 0;
@@ -514,15 +535,15 @@ dialog button {
   }
   main {
     width: min(91%, 480px);
-    padding: 3vh 0 6vh;
+    padding: 1vh 0 3vh;
   }
   h1 {
     font-size: 32px;
-    margin-bottom: 34px;
+    margin-bottom: 27px;
   }
   #games {
     grid-template-columns: 1fr;
-    gap: 22px;
+    gap: 17px;
   }
   .card {
     display: flex;
@@ -535,7 +556,8 @@ dialog button {
   }
   .cover {
     width: 40%;
-    aspect-ratio: 1.05;
+    height: clamp(100px, 14.5svh, 152px);
+    aspect-ratio: auto;
     border-radius: 20px 0 0 20px;
   }
   .card section {
@@ -544,7 +566,7 @@ dialog button {
     padding: 0 4%;
   }
   .card b {
-    font-size: clamp(19px, 5.4vw, 26px);
+    font-size: clamp(17px, 4.85vw, 23px);
   }
   .card small {
     font-size: clamp(11px, 3vw, 14px);
@@ -569,6 +591,7 @@ dialog button {
   .tip {
     font-size: 12px;
     gap: 4px;
+    margin-top: 30px;
   }
 }
 @media (max-width: 360px) {
@@ -590,7 +613,7 @@ dialog button {
     padding: 0 3%;
   }
   .card b {
-    font-size: 18px;
+    font-size: 16px;
   }
   .card small {
     font-size: 10px;
@@ -616,7 +639,7 @@ dialog button {
     gap: 16px;
   }
   .cover {
-    height: clamp(98px, 18svh, 132px);
+    height: clamp(96px, 14.7svh, 120px);
     aspect-ratio: auto;
   }
   .tip {
@@ -658,7 +681,7 @@ dialog button {
     display: none;
   }
   #games {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
   }
   .card {
@@ -678,7 +701,7 @@ dialog button {
     display: none;
   }
   .card b {
-    font-size: 18px;
+    font-size: clamp(13px, 1.94vw, 18px);
   }
   .launch {
     width: 30px;
@@ -686,5 +709,130 @@ dialog button {
   .tip {
     margin-top: 18px;
     font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 730px) {
+  .launch {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 27px;
+  }
+  .card section {
+    justify-content: center;
+    padding: 7px 1px;
+  }
+}
+.ocean {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-weight: 900;
+  text-shadow: 0 2px 2px #07326e;
+}
+.catch-board {
+  display: flex;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 17px);
+  left: calc(env(safe-area-inset-left) + 26px);
+  width: clamp(205px, 25vw, 278px);
+  height: clamp(53px, 6.5vw, 68px);
+  align-items: center;
+  border-radius: 40px;
+  background: linear-gradient(#064a7bde, #082b5de8);
+  border: 2px solid #afffffbd;
+  box-shadow:
+    inset 0 2px 0 #ffffff52,
+    0 5px 10px #00386666;
+  padding-right: 17px;
+}
+.shell {
+  width: 32%;
+  height: 129%;
+  margin-left: -6%;
+  margin-right: 1%;
+  filter: drop-shadow(0 3px 1px #1c2c6570);
+}
+.catch-stats {
+  flex: 1;
+  font-size: clamp(14px, 1.55vw, 19px);
+}
+.catch-stats > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  white-space: nowrap;
+  gap: 5px;
+}
+.catch-stats strong {
+  color: #fff5ad;
+}
+.tide {
+  height: 10px;
+  margin-top: 5px;
+  background: #061b4d;
+  border: 1px solid #0a739f;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.tide i {
+  transform: scaleX(0);
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(#fff, #3af9e2, #00b9ee);
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+.gold .catch-board {
+  border-color: #ffec8b;
+}
+.gold .tide i {
+  background: linear-gradient(#ffffd1, #ffcd32, #ff9112);
+  transition: none;
+}
+.casting-tip,
+.chain,
+.prize {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+}
+.casting-tip {
+  bottom: clamp(92px, 22vmin, 217px);
+  font-size: clamp(15px, 2.2vmin, 21px);
+  padding: 10px 23px;
+  color: #fffbdc;
+  letter-spacing: 0.05em;
+  background: #022a60b8;
+  border: 1px solid #beffff91;
+  border-radius: 40px;
+}
+.prize,
+.chain {
+  color: #ffeb6a;
+  font-size: clamp(20px, 4vmin, 42px);
+  top: calc(env(safe-area-inset-top) + 27px);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.13em #a44a18;
+  text-shadow:
+    0 3px #7b3219,
+    0 0 17px #ff9025;
+}
+.prize {
+  top: 31%;
+  font-size: clamp(34px, 8vmin, 74px);
+  transform: translateX(-50%) rotate(-5deg);
+}
+.prize small {
+  display: block;
+  font-size: 0.48em;
+  color: white;
+  -webkit-text-stroke: 0.14em #a44a18;
+}
+@media (max-width: 680px) {
+  .chain {
+    top: calc(env(safe-area-inset-top) + 82px);
   }
 }

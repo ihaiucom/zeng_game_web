@@ -1,6 +1,21 @@
 # 画面素材
 
-以下图片用内置 ImageGen 生成，并转成 WebP。三张封面宽 850 像素。锦鲤、鳍、荷叶、水波、泡泡、画笔和星星动画均由程序绘制。下列提示词对应各文件。
+以下图片用内置 ImageGen 生成，并转成 WebP。四张封面宽 850 像素。锦鲤、鳍、荷叶、水波、泡泡、画笔和星星动画均由程序绘制。下列提示词对应各文件。
+
+《3D 扑鱼大作战》的封面缩放到宽 850 像素。两张背景保留原始尺寸，用 Sharp 以质量 88 转成 WebP。游戏中的鱼群、皇冠、炮台为程序创建的三维网格，渔网、珍珠和光效在运行时生成。
+
+## [fishing.webp](../public/art/fishing.webp)
+
+Create a premium high-end family 3D animated film key art in 4:3 landscape, edge to edge, an underwater tropical reef arcade game cover, no lettering, no frame. Appealing composition especially as a small app tile. A single large adorable plump orange clownfish in three-quarter view at center-right with two pearly white bands and velvety deep chocolate stripe edges, huge expressive glistening friendly round eyes, tiny smile and translucent orange fins jumps leftward toward camera with a gleeful smile. A smaller round royal blue yellow-tailed tang at mid left swims alongside it. A curl of glowing golden fine fishing net and sparkling little pearl bubbles swoops through foreground from bottom left, not obscuring faces. Bright sunbeams through brilliant turquoise water at top center, cobalt blue depths with pink and orange stylized corals, gorgeous underwater sunlight and caustic patterns. Bold readable silhouettes, exceptional 3D sculpted design, realistic subsurface scattering, exquisite materials, beautiful joyful colors, highly polished iconic AAA animation quality. No text, no logo, no UI, no humans, no letters.
+
+## [lagoon.webp](../public/art/lagoon.webp)
+
+Wide 16:9 landscape ultra premium underwater 3D animated feature film environment plate for an arcade tropical reef game, no creatures, absolutely no fish or animals. The camera is underwater, looking nearly horizontally with a slight downward tilt. Top 12% shows shimmering water surface from below with soft god rays piercing down in the upper middle from a brilliant light source above. Beautiful rich saturated aquamarine teal upper water, luminous rich azure turning to deep marine cobalt blue in the middle. Central 70% of image is calm OPEN BLUE WATER for gameplay, subtle painterly gradients distant barely visible shadowy shapes of reef pillars, rich soft haze and convincing depth, no focus objects there. Bottom 25% shows a sandy winding path on seafloor with dancing caustics, leading between lush coral reefs. Elaborate framing at the bottom corners and far left and right edges only, a few warm reddish orange antler corals, pink tubular sponges, lavender layered fan coral, soft swaying green seaweed, scallop shells, deep blue rocks, magical little bioluminescent dots, big readable shapes, mossy sunken ancient stone arch to the far right peeking through. Clear mid-screen space. Premium stylized 3D art direction, joyful animated movie quality lit with volumetric shafts and vibrant color grading, punchy and crisp, dreamy and magical, no harsh lines. No frame, text, characters, bubbles, UI, fish or floating objects.
+
+## [lagoon-tall.webp](../public/art/lagoon-tall.webp)
+
+Tall 9:16 portrait mobile screen ultra premium underwater 3D animated feature film environment plate for an arcade tropical reef game, no creatures, absolutely no fish or animals. The camera is underwater, looking nearly horizontally with a slight downward tilt. Top 12% shows shimmering water surface from below with soft god rays piercing down in the upper middle from a brilliant light source above. Beautiful rich saturated aquamarine teal upper water, luminous rich azure turning to deep marine cobalt blue in the middle. Central 70% of image is calm OPEN BLUE WATER for gameplay, subtle painterly gradients distant barely visible shadowy shapes of reef pillars, rich soft haze and convincing depth, no focus objects there. Bottom 25% shows a sandy winding path on seafloor with dancing caustics, leading between lush coral reefs. Elaborate framing at the bottom corners and far left and right edges only, a few warm reddish orange antler corals, pink tubular sponges, lavender layered fan coral, soft swaying green seaweed, scallop shells, deep blue rocks, magical little bioluminescent dots, big readable shapes, mossy sunken ancient stone arch to the far right peeking through. Clear mid-screen space. Premium stylized 3D art direction, joyful animated movie quality lit with volumetric shafts and vibrant color grading, punchy and crisp, dreamy and magical, no harsh lines. No frame, text, characters, bubbles, UI, fish or floating objects.
+
 
 ## [draw.webp](../public/art/draw.webp)
 

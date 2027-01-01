@@ -9,6 +9,8 @@ export type PlaySound = (
 ) => void
 export type Touch = Point & { id: number }
 export type Game = {
+  hud?: HTMLElement
+  scenery?: { portrait: boolean; replace(image: HTMLImageElement): Atlas }
   pause?(): void
   idle?(): boolean
   resize(w: number, h: number): void

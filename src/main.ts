@@ -4,6 +4,8 @@ import { pixelRatio } from './math'
 import { draw } from './draw'
 import { bubbles } from './bubbles'
 import { pond } from './pond'
+import { fishing } from './fishing'
+import { seaSound, type SeaSound } from './sea-audio'
 import { loadArt, meter } from './load'
 import { chime } from './music'
 import style from './style.css?inline'
@@ -17,6 +19,14 @@ const games = [
   { id: 'draw', name: '手指涂鸦', desc: '划一划，画出彩虹', bg: '', make: draw },
   { id: 'pond', name: '锦鲤池', desc: '拍一拍，小鱼游来', bg: 'water', make: pond },
   { id: 'bubble', name: '戳泡泡', desc: '戳一戳，弹出音符', bg: 'reef', make: bubbles },
+  {
+    id: 'fishing',
+    name: '3D 扑鱼大作战',
+    desc: '撒张网，收集珍珠',
+    bg: 'lagoon',
+    portrait: 'lagoon-tall',
+    make: (atlas: Atlas, _play: PlaySound, img: HTMLImageElement) => fishing(atlas, img, playSea),
+  },
 ]
 const el = (id: string) => document.getElementById(id)!
 const panel = el('panel') as HTMLDialogElement
@@ -28,6 +38,7 @@ const stage = el('stage'),
   loading = el('loading'),
   loader = meter(loading)
 const backgrounds = new Map<string, HTMLImageElement>()
+const testGL = import.meta.env.DEV && new URLSearchParams(location.search).get('renderer') === 'webgl2'
 let attempt: AbortController | undefined
 const batch = new Batch(),
   points = new Map<number, Touch>()
@@ -78,12 +89,21 @@ function silence() {
   window.setTimeout(() => fading.disconnect(), 45)
   nextTone = 0
 }
-const play: PlaySound = (freq, type = 'drop', delay = 0, beat = 0) => {
+function audioBus() {
   if (!ctx || !audio.checked) return
   if (!output) {
     output = ctx.createGain()
     output.connect(ctx.destination)
   }
+  return output
+}
+function playSea(effect: SeaSound, pan: number, amount = 0) {
+  const bus = audioBus()
+  if (ctx && bus) seaSound(ctx, bus, effect, pan, amount)
+}
+const play: PlaySound = (freq, type = 'drop', delay = 0, beat = 0) => {
+  const output = audioBus()
+  if (!ctx || !output) return
   if (type === 'note') {
     chime(ctx, output, freq, ctx.currentTime + delay, beat)
     return
@@ -158,6 +178,22 @@ function resolution() {
   screen.canvas.width = Math.round(w * ratio)
   screen.canvas.height = Math.round(h * ratio)
 }
+let rotating: AbortController | undefined
+async function rotateScene(portrait: boolean) {
+  rotating?.abort()
+  const scenery = game?.scenery
+  if (!scenery || !current?.portrait || scenery.portrait === portrait) return
+  const request = (rotating = new AbortController())
+  const name = portrait ? current.portrait : current.bg
+  try {
+    const img = backgrounds.get(name) ?? (await loadArt(name, () => {}, request.signal))
+    if (request.signal.aborted || scenery !== game?.scenery) return
+    backgrounds.set(name, img)
+    screen?.renderer.upload(scenery.replace(img))
+  } catch {
+    // The first plate still fills the viewport when offline.
+  }
+}
 function resize() {
   if (!screen || !game) return
   const w = stage.clientWidth,
@@ -166,6 +202,7 @@ function resize() {
   batch.w = w
   batch.h = h
   game.resize(w, h)
+  void rotateScene(h > w)
   resolution()
   resume()
 }
@@ -189,7 +226,7 @@ function tick(now: number) {
     windowStart = now
   }
   batch.used = 0
-  game.frame(batch, Math.min(0.05, (now - last) / 1000))
+  game.frame(batch, last ? Math.min(0.05, (now - last) / 1000) : 0)
   last = now
   screen.renderer.render(batch)
   if (!game.idle?.()) frameId = requestAnimationFrame(tick)
@@ -199,13 +236,15 @@ function resume() {
   last = windowStart = count = nextFrame = 0
   frameId = requestAnimationFrame(tick)
 }
-async function start(entry: (typeof games)[number], compat = false, retry = false) {
+async function start(entry: (typeof games)[number], compat = testGL, retry = false) {
+  rotating?.abort()
   attempt?.abort()
   const controller = new AbortController()
   attempt = controller
   const { signal } = controller
   cancelAnimationFrame(frameId)
   releaseAll()
+  game?.hud?.remove()
   game = undefined
   current = entry
   document.body.className = 'playing'
@@ -220,6 +259,7 @@ async function start(entry: (typeof games)[number], compat = false, retry = fals
   function fail() {
     if (signal.aborted) return
     controller.abort()
+    game?.hud?.remove()
     game = undefined
     if (preparing) {
       screen?.renderer.dispose()
@@ -230,10 +270,11 @@ async function start(entry: (typeof games)[number], compat = false, retry = fals
     loader.retry.onclick = () => void start(entry, compat || preparing, true)
   }
   try {
-    let img = backgrounds.get(entry.bg)
-    if (entry.bg && !img) {
+    const bg = entry.portrait && stage.clientHeight > stage.clientWidth ? entry.portrait : entry.bg
+    let img = backgrounds.get(bg)
+    if (bg && !img) {
       img = await loadArt(
-        entry.bg,
+        bg,
         (fraction) => {
           if (signal.aborted) return
           // The last 20% covers decoding, GPU setup and the first frame.
@@ -243,7 +284,7 @@ async function start(entry: (typeof games)[number], compat = false, retry = fals
         retry,
       )
       if (signal.aborted) return
-      backgrounds.set(entry.bg, img)
+      backgrounds.set(bg, img)
     }
     preparing = true
     loader.show('正在准备画面', entry.bg ? 0.85 : null)
@@ -264,6 +305,7 @@ async function start(entry: (typeof games)[number], compat = false, retry = fals
     loader.show('正在绘制画面', 0.95)
     const atlas = new Atlas()
     game = entry.make(atlas, play, img ?? new Image())
+    if (game.hud) surface.append(game.hud)
     quality = 1
     screen.renderer.upload(atlas)
     resize()
@@ -309,11 +351,13 @@ panel.onclose = () => {
   if (current) resume()
 }
 function goHome() {
+  rotating?.abort()
   attempt?.abort()
   attempt = undefined
   releaseAll()
   if (panel.open) panel.close()
   current = undefined
+  game?.hud?.remove()
   game = undefined
   cancelAnimationFrame(frameId)
   loading.hidden = true

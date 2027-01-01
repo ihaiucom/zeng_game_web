@@ -8,6 +8,7 @@ import { fishing } from './fishing'
 import { seaSound, type SeaSound } from './sea-audio'
 import { loadArt, meter } from './load'
 import { chime } from './music'
+import { pictureGame, learnOptions } from './learn'
 import style from './style.css?inline'
 
 // One external request for both script and styles. The inline boot screen stays
@@ -27,6 +28,7 @@ const games = [
     portrait: 'lagoon-tall',
     make: (atlas: Atlas, _play: PlaySound, img: HTMLImageElement) => fishing(atlas, img, playSea),
   },
+  { id: 'learn', name: '宝宝识物', desc: '点一点，听听看', bg: '', make: null },
 ]
 const el = (id: string) => document.getElementById(id)!
 const panel = el('panel') as HTMLDialogElement
@@ -38,11 +40,13 @@ const stage = el('stage'),
   loading = el('loading'),
   loader = meter(loading)
 const backgrounds = new Map<string, HTMLImageElement>()
-const testGL = import.meta.env.DEV && new URLSearchParams(location.search).get('renderer') === 'webgl2'
+const testGL =
+  import.meta.env.DEV && new URLSearchParams(location.search).get('renderer') === 'webgl2'
 let attempt: AbortController | undefined
 const batch = new Batch(),
   points = new Map<number, Touch>()
 let screen: Awaited<ReturnType<typeof createRenderer>> | undefined
+let book: ReturnType<typeof pictureGame> | undefined
 let game: Game | undefined, current: (typeof games)[number] | undefined
 let ctx: AudioContext | undefined,
   output: GainNode | undefined,
@@ -61,6 +65,7 @@ try {
   audio.checked = localStorage.sound !== 'off'
   full.checked = localStorage.full !== 'off'
 } catch {}
+const options = learnOptions()
 function sync() {
   el('sound')
     .querySelector('use')!
@@ -115,7 +120,10 @@ const play: PlaySound = (freq, type = 'drop', delay = 0, beat = 0) => {
   nextTone = now + (type === 'paint' ? 0.115 : 0.055)
   const end = 0.28
   o.frequency.value = freq
-  o.frequency.exponentialRampToValueAtTime(freq * (type === 'paint' ? 1.06 : 1.65), now + end * 0.52)
+  o.frequency.exponentialRampToValueAtTime(
+    freq * (type === 'paint' ? 1.06 : 1.65),
+    now + end * 0.52,
+  )
   g.gain.setValueAtTime(0, now)
   g.gain.linearRampToValueAtTime(0.065, now + 0.008)
   g.gain.exponentialRampToValueAtTime(0.0001, now + end)
@@ -244,6 +252,8 @@ async function start(entry: (typeof games)[number], compat = testGL, retry = fal
   const { signal } = controller
   cancelAnimationFrame(frameId)
   releaseAll()
+  book?.root.remove()
+  book = undefined
   game?.hud?.remove()
   game = undefined
   current = entry
@@ -270,6 +280,20 @@ async function start(entry: (typeof games)[number], compat = testGL, retry = fal
     loader.retry.onclick = () => void start(entry, compat || preparing, true)
   }
   try {
+    // Picture buttons use the DOM so the book also works without a GPU.
+    if (!entry.make) {
+      book = pictureGame(
+        options,
+        () => {
+          enable()
+          return audio.checked ? ctx : undefined
+        },
+        () => audio.checked,
+      )
+      surface.append(book.root)
+      loading.hidden = true
+      return
+    }
     const bg = entry.portrait && stage.clientHeight > stage.clientWidth ? entry.portrait : entry.bg
     let img = backgrounds.get(bg)
     if (bg && !img) {
@@ -293,7 +317,7 @@ async function start(entry: (typeof games)[number], compat = testGL, retry = fal
       const display = await createRenderer(() => {
         if (screen !== display) return
         screen = undefined
-        if (current) void start(current, true)
+        if (current?.make) void start(current, true)
       }, compat)
       if (signal.aborted) {
         display.renderer.dispose()
@@ -334,6 +358,7 @@ function cancelHold() {
 function releaseAll() {
   for (const id of points.keys()) game?.release(id)
   points.clear()
+  book?.pause()
   game?.pause?.()
   silence()
   cancelHold()
@@ -341,13 +366,16 @@ function releaseAll() {
 function settings() {
   releaseAll()
   el('hint').hidden = true
-  el('engine').textContent = current && screen ? `${current.name} · ${screen.renderer.name}` : ''
+  el('learn-options').hidden = Boolean(current && !book)
+  el('engine').textContent =
+    current?.make && screen ? `${current.name} · ${screen.renderer.name}` : ''
   el('homeBtn').hidden = !current
   el('continue').textContent = current ? '继续游戏' : '完成'
   panel.showModal()
 }
 el('settings').onclick = settings
 panel.onclose = () => {
+  book?.refresh()
   if (current) resume()
 }
 function goHome() {
@@ -356,7 +384,11 @@ function goHome() {
   attempt = undefined
   releaseAll()
   if (panel.open) panel.close()
+  if (book && location.hash === '#learn')
+    history.replaceState(null, '', location.pathname + location.search)
   current = undefined
+  book?.root.remove()
+  book = undefined
   game?.hud?.remove()
   game = undefined
   cancelAnimationFrame(frameId)
@@ -394,7 +426,10 @@ gate.onpointerdown = (e) => {
 }
 gate.onpointermove = (e) => {
   const r = gate.getBoundingClientRect()
-  if (e.pointerId === locking && Math.hypot(e.clientX - r.left - 24, e.clientY - r.top - 24) > 36)
+  if (
+    e.pointerId === locking &&
+    Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) > 36
+  )
     cancelHold()
 }
 gate.onpointerup =
@@ -407,6 +442,7 @@ gate.onclick = (e) => {
   if (!e.detail) settings()
 }
 surface.onpointerdown = (e) => {
+  if (book) cancelHold()
   if (!game || e.button !== 0 || points.size >= 10) return
   if (ctx?.state !== 'running') enable()
   cancelHold()
@@ -431,7 +467,13 @@ surface.onpointerup =
       if (points.delete(e.pointerId)) game?.release(e.pointerId)
     }
 stage.oncontextmenu = (e) => e.preventDefault()
-stage.addEventListener('wheel', (e) => e.preventDefault(), { passive: false })
+stage.addEventListener(
+  'wheel',
+  (e) => {
+    if (!book) e.preventDefault()
+  },
+  { passive: false },
+)
 window.addEventListener('resize', resize)
 window.addEventListener('blur', releaseAll)
 document.addEventListener('visibilitychange', () => {
@@ -442,3 +484,12 @@ document.addEventListener('visibilitychange', () => {
 clearTimeout((window as Window & { bootTimer?: number }).bootTimer)
 el('boot').remove()
 el('lobby').hidden = false
+
+function openFromLink() {
+  if (!current && location.hash === '#learn') void start(games.find((g) => g.id === 'learn')!)
+}
+openFromLink()
+window.addEventListener('hashchange', openFromLink)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('./sw.js').catch(() => {})
+}

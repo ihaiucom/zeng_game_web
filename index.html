@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#1b1852" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./star-180.png" />
     <title>星星游乐园 · 亲子小游戏</title>
     <link rel="icon" href="./star.svg" />
     <!-- Keep the recovery UI usable even if the application bundle never arrives. -->
@@ -188,6 +190,15 @@
         <h2 id="panelTitle">家长设置</h2>
         <label>游戏音效<input id="audio" type="checkbox" role="switch" /></label>
         <label id="fullRow">全屏游戏<input id="full" type="checkbox" role="switch" /></label>
+        <div id="learn-options">
+          <strong>宝宝识物</strong>
+          <label>名称连读三遍<input id="repeat" type="checkbox" role="switch" checked /></label>
+          <label>介绍小知识<input id="facts" type="checkbox" role="switch" checked /></label>
+          <label>动物叫声和活动声<input id="calls" type="checkbox" role="switch" checked /></label>
+          <label>实物风格<input id="real" type="checkbox" role="switch" /></label>
+          <button type="button" id="save-style">缓存当前画风</button>
+          <small id="save-info" role="status"></small>
+        </div>
         <div class="advice">
           <strong>防误触提示</strong>
           <p>长按游戏右上角的小锁 2 秒可打开这里。网页无法拦截所有系统手势，建议家长陪同。</p>

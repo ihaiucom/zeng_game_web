@@ -1,0 +1,333 @@
+import { categories, pageSize, pictures, type Category, type Picture } from './picture-book'
+import { narrator } from './learn-audio'
+import styles from './learn.css?inline'
+
+const input = (id: string) => document.getElementById(id) as HTMLInputElement
+const keys = Object.keys(categories) as Category[]
+const remember = (key: string, value: string) => {
+  try {
+    localStorage.setItem('learn.' + key, value)
+  } catch {}
+}
+function saved(key: string) {
+  try {
+    return localStorage.getItem('learn.' + key)
+  } catch {
+    return null
+  }
+}
+
+export function learnOptions() {
+  const sheet = document.createElement('style')
+  sheet.textContent = styles
+  document.head.append(sheet)
+  const options = {
+    repeat: input('repeat'),
+    facts: input('facts'),
+    calls: input('calls'),
+    real: input('real'),
+  }
+  const cache = document.querySelector<HTMLButtonElement>('#save-style')!
+  const info = document.getElementById('save-info')!
+  const status = () => {
+    info.textContent = cache.hidden
+      ? '扩展朗读使用设备普通话语音。'
+      : '离线保存所选画风，约 6 MB。扩展朗读使用设备普通话语音。'
+    cache.textContent = options.real.checked ? '缓存全部实物图' : '缓存全部插画'
+  }
+  for (const option of Object.values(options)) {
+    const value = saved(option.id)
+    if (value !== null) option.checked = value === 'on'
+    option.onchange = () => {
+      remember(option.id, option.checked ? 'on' : 'off')
+      if (option === options.real) status()
+    }
+  }
+  status()
+  cache.hidden = !('serviceWorker' in navigator) || !import.meta.env.PROD
+  if (cache.hidden) info.textContent = '扩展朗读使用设备普通话语音。'
+  cache.onclick = async () => {
+    cache.disabled = options.real.disabled = true
+    info.textContent = '正在准备离线缓存…'
+    const channel = new MessageChannel()
+    void navigator.storage?.persist?.().catch(() => {})
+    let timer: number
+    function done(success: boolean) {
+      clearTimeout(timer)
+      channel.port1.close()
+      cache.disabled = options.real.disabled = false
+      info.textContent = success
+        ? '当前画风的全部图卡已缓存，可离线打开。'
+        : '未能缓存全部图卡，请联网后重试。'
+    }
+    const reset = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => done(false), 60000)
+    }
+    reset()
+    channel.port1.onmessage = ({ data }) => {
+      if (data.error || data.done === data.total) return done(!data.error)
+      info.textContent = `已缓存 ${data.done} / ${data.total} 页`
+      reset()
+    }
+    try {
+      const registration = await navigator.serviceWorker.ready
+      registration.active?.postMessage({ type: 'save-pictures', real: options.real.checked }, [
+        channel.port2,
+      ])
+    } catch {
+      done(false)
+    }
+  }
+  return options
+}
+
+const icons = {
+  fruit:
+    '<path fill="#ed5346" d="M16 10C4 3 0 18 8 28c3 4 6 1 8 1s5 3 8-1c8-10 4-25-8-18Z"/><path fill="#479d45" d="M16 8C15 3 19 0 25 1c-1 6-5 8-9 7Z"/><path d="M9 14q-2 2-1 5" fill="none" stroke="#ffede4" stroke-width="2.6"/>',
+  veg: '<path fill="#50ac4d" d="M20 12Q15 0 20 1q3 0 3 7Q28-1 31 2q2 3-7 8 8-1 7 3-2 4-11-1Z"/><path fill="#ff8730" d="M13 10C20 4 29 14 23 20c-4 4-20 13-21 11S8 14 13 10Z"/><path d="m12 13 4 4m-8 3 3 2" stroke="#ea5c20" stroke-width="2"/>',
+  animal:
+    '<g fill="#aa6740"><ellipse cx="5" cy="14" rx="3.6" ry="5" transform="rotate(-22 5 14)"/><ellipse cx="12" cy="7" rx="3.6" ry="5"/><ellipse cx="21" cy="7" rx="3.6" ry="5"/><ellipse cx="28" cy="14" rx="3.6" ry="5" transform="rotate(22 28 14)"/><path d="M16 14C11 14 3 24 7 28c3 4 6 0 9 0s7 4 10 0c4-5-5-14-10-14Z"/></g>',
+}
+function icon(category: Category) {
+  return `<svg aria-hidden="true" viewBox="0 0 32 32" stroke="none">${icons[category]}</svg>`
+}
+const arrow =
+  '<svg viewBox="0 0 30 30" aria-hidden="true"><path stroke-width="5" d="M19 5 9 15l10 10"/></svg>'
+type Options = ReturnType<typeof learnOptions>
+
+export function pictureGame(
+  options: Options,
+  unlock: () => AudioContext | undefined,
+  sound: () => boolean,
+) {
+  const root = document.createElement('div')
+  root.style.setProperty('--garden', 'url(./art/learn/garden.webp)')
+  root.className = 'picture-game'
+  root.innerHTML = `
+    <div class="book-bar">
+      <div class="book-title"><span>宝宝</span><span>识物</span></div>
+      <div class="book-tabs" role="group" aria-label="切换分类">
+        ${keys.map((k) => `<button type="button">${icon(k)}${categories[k]}</button>`).join('')}
+      </div>
+      <button class="book-all" type="button" aria-label="打开图鉴">
+        <svg viewBox="0 0 24 24"><path d="M12 6C9 3 5 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-3-1-7-1-10 2v14"/></svg>图鉴
+      </button>
+    </div>
+    <div class="book-play">
+      <div class="book-grid"></div>
+      <div class="book-nav">
+        <button class="book-back" aria-label="上一页">${arrow}</button>
+        <div class="book-center">
+          <div class="book-dots" aria-hidden="true"></div>
+          <div class="book-caption" role="status" hidden></div>
+        </div>
+        <button class="book-next" aria-label="下一页">${arrow}</button>
+      </div>
+    </div>
+    <dialog class="book-index" aria-label="图鉴">
+      <div><strong></strong><button aria-label="关闭图鉴">×</button></div>
+      <section></section>
+    </dialog>`
+  function el<T extends HTMLElement = HTMLElement>(selector: string) {
+    return root.querySelector<T>(selector)!
+  }
+  const tabs = root.querySelectorAll<HTMLButtonElement>('.book-tabs button')
+  const dots = el('.book-dots'),
+    caption = el('.book-caption'),
+    grid = el('.book-grid')
+  const index = el<HTMLDialogElement>('.book-index')
+  const voice = narrator(unlock)
+  let category: Category = 'fruit'
+  const pages = { fruit: 0, veg: 0, animal: 0 }
+  for (const k of keys) {
+    const p = Number(saved(k))
+    if (Number.isInteger(p) && p >= 0 && p < pictures[k].length / pageSize) pages[k] = p
+  }
+  const seen = new Set((saved('seen') ?? '').split(',').filter(Boolean))
+  let real = options.real.checked
+  let request = 0
+  let selected: HTMLElement | undefined
+  let resetPose = 0
+  function pause() {
+    voice.stop()
+    clearTimeout(resetPose)
+    selected?.classList.remove('talking', 'pose')
+    if (index.open) index.close()
+  }
+  function note(message: string) {
+    dots.hidden = !!message
+    caption.hidden = !message
+    caption.textContent = message
+  }
+  function respond(button: HTMLButtonElement, item: Picture) {
+    pause()
+    selected?.classList.remove('chosen')
+    if (!seen.has(item.name)) {
+      seen.add(item.name)
+      remember('seen', [...seen].join(','))
+    }
+    selected = button
+    button.classList.add('chosen')
+    const tile = button.querySelector<HTMLElement>('.book-sprite')!
+    function move() {
+      button.classList.remove('twinkle')
+      tile.classList.remove('moving')
+      void tile.offsetWidth
+      button.classList.add('twinkle')
+      tile.classList.add('moving')
+    }
+    function pose() {
+      if (pages.animal === 0) {
+        button.classList.add('pose')
+        resetPose = window.setTimeout(() => button.classList.remove('pose'), 1250)
+      }
+    }
+    if (category === 'animal') pose()
+    else {
+      const cut = button.classList.toggle('cut')
+      button.setAttribute('aria-pressed', String(cut))
+    }
+    move()
+    note(options.facts.checked ? item.fact : item.name)
+    if (!sound()) return
+    button.classList.add('talking')
+    voice.read(
+      item,
+      options.repeat.checked,
+      options.facts.checked,
+      options.calls.checked,
+      (state) => {
+        if (state === 'effect') {
+          pose()
+          move()
+        }
+        if (state === 'end' || state === 'silent') button.classList.remove('talking')
+        if (state === 'silent')
+          note((options.facts.checked ? item.fact : item.name) + ' 请检查设备普通话语音。')
+      },
+    )
+  }
+
+  function show(focus?: number) {
+    pause()
+    selected = undefined
+    note('')
+    const id = ++request
+    const p = pages[category],
+      list = pictures[category],
+      total = list.length / pageSize
+    tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(keys[i] === category)))
+    dots.innerHTML =
+      Array.from({ length: total }, (_, i) => `<i class="${p === i ? 'here' : ''}"></i>`).join('') +
+      `<span>${p + 1} / ${total}</span>`
+    grid.setAttribute('aria-label', `${categories[category]} 第${p + 1}页`)
+    const rows = category === 'animal' && p !== 0 ? 2 : 4
+    grid.style.removeProperty('--page')
+    grid.replaceChildren()
+    grid.classList.add('pending')
+    const src = `./art/learn/${real ? 'real-' : ''}${category}${p}.webp`
+    const img = new Image()
+    // Initial visits can load the picture before the service worker takes control.
+    if (
+      import.meta.env.PROD &&
+      'serviceWorker' in navigator &&
+      !navigator.serviceWorker.controller
+    ) {
+      void navigator.serviceWorker.ready.then((reg) =>
+        reg.active?.postMessage({ type: 'seen-page', file: src.slice(2) }),
+      )
+    }
+    img.onload = () => {
+      if (request !== id) return
+      grid.style.setProperty('--page', `url("${src}")`)
+      grid.classList.remove('pending')
+    }
+    img.onerror = () => {
+      if (request !== id) return
+      grid.classList.remove('pending')
+      const retry = document.createElement('button')
+      retry.className = 'book-retry'
+      retry.textContent = '图卡未加载，点此重试'
+      retry.onclick = () => show(focus)
+      grid.replaceChildren(retry)
+    }
+    img.src = src
+    list.slice(p * pageSize, (p + 1) * pageSize).forEach((item, i) => {
+      const button = document.createElement('button')
+      button.className = 'book-card'
+      button.setAttribute('aria-label', item.name)
+      if (category !== 'animal') button.setAttribute('aria-pressed', 'false')
+      button.innerHTML = `<div class="book-art"><div class="book-sprite ${item.motion ?? 'pop'}"></div></div>
+        <div class="book-label">${item.name}<svg aria-hidden="true"><use href="#${sound() ? 'vol' : 'mute'}"/></svg></div>`
+      const tile = button.querySelector<HTMLElement>('.book-sprite')!
+      tile.style.backgroundSize = `300% ${rows * 100}%`
+      tile.style.backgroundPositionX = (i % 3) * 50 + '%'
+      tile.style.setProperty('--whole', (i < 3 ? 0 : 100 / (rows - 1)) + '%')
+      tile.style.setProperty('--inside', (i < 3 ? 200 / 3 : 100) + '%')
+      tile.style.animationDelay = -i * 0.73 + 's'
+      tile.onanimationend = () => tile.classList.remove('moving')
+      button.onclick = () => respond(button, item)
+      grid.append(button)
+      if (i === focus) {
+        button.classList.add('chosen')
+        selected = button
+      }
+    })
+  }
+  function turn(dir: number) {
+    const n = pictures[category].length / pageSize
+    pages[category] = (pages[category] + dir + n) % n
+    remember(category, String(pages[category]))
+    show()
+  }
+  tabs.forEach(
+    (tab, i) =>
+      (tab.onclick = () => {
+        category = keys[i]
+        show()
+      }),
+  )
+  el('.book-back').onclick = () => turn(-1)
+  el('.book-next').onclick = () => turn(1)
+  el('.book-all').onclick = () => {
+    pause()
+    const list = pictures[category]
+    const count = list.filter((item) => seen.has(item.name)).length
+    el('.book-index strong').textContent =
+      categories[category] + '图鉴 · 已看 ' + count + ' / ' + list.length
+    const section = el('.book-index section')
+    section.replaceChildren()
+    list.forEach((item, i) => {
+      const b = document.createElement('button')
+      b.textContent = item.name
+      if (seen.has(item.name)) b.classList.add('seen')
+      b.classList.toggle('current', Math.floor(i / pageSize) === pages[category])
+      b.onclick = () => {
+        pages[category] = Math.floor(i / pageSize)
+        remember(category, String(pages[category]))
+        show(i % pageSize)
+        const card = grid.children[i % pageSize] as HTMLButtonElement
+        card.focus({ preventScroll: true })
+      }
+      section.append(b)
+    })
+    index.showModal()
+    section.querySelector('.current')?.scrollIntoView({ block: 'center' })
+  }
+  el('.book-index button').onclick = () => index.close()
+  show()
+  return {
+    root,
+    pause,
+    refresh() {
+      if (real !== options.real.checked) {
+        real = options.real.checked
+        show()
+      }
+      grid
+        .querySelectorAll('use')
+        .forEach((u) => u.setAttribute('href', sound() ? '#vol' : '#mute'))
+    },
+  }
+}

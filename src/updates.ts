@@ -47,10 +47,11 @@ export function watchUpdates(button: HTMLButtonElement) {
     label.textContent = '检查中…'
     lastCheck = Date.now()
     const abort = new AbortController()
-    const timer = window.setTimeout(() => abort.abort(), 8000)
+    const timer = window.setTimeout(() => abort.abort(), 25000)
     try {
       const response = await fetch('./release.json?t=' + lastCheck, {
         cache: 'no-store',
+        priority: 'high',
         signal: abort.signal,
       })
       if (!response.ok) throw Error('Version unavailable')
@@ -80,7 +81,9 @@ export function watchUpdates(button: HTMLButtonElement) {
     if (!document.hidden && Date.now() - lastCheck > 60000) void check()
   })
   void check()
-  void sw.ready.then((reg) => reg.active?.postMessage({ type: 'prepare-games' }))
+  void sw.ready.then((reg) =>
+    reg.active?.postMessage({ type: 'prepare-games', bookOnly: location.hash === '#learn' }),
+  )
 }
 
 function waitForController(

@@ -400,6 +400,8 @@ function goHome() {
   stage.hidden = true
   el('lobby').hidden = false
   document.body.className = ''
+  if (deferredCovers.length && import.meta.env.PROD)
+    navigator.serviceWorker?.controller?.postMessage({ type: 'prepare-games' })
   for (const cover of deferredCovers.splice(0)) void cover()
   toggleFull(false)
 }

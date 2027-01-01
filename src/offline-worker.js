@@ -55,7 +55,7 @@ async function mediaRange(file, start, end) {
     },
   })
 }
-async function save(files, progress) {
+async function save(files, progress, concurrency = 4) {
   let next = 0,
     done = 0
   async function run() {
@@ -64,7 +64,7 @@ async function save(files, progress) {
       progress?.(++done, files.length)
     }
   }
-  await Promise.all(Array.from({ length: 4 }, run))
+  await Promise.all(Array.from({ length: concurrency }, run))
 }
 
 // Install a complete shell before a new release takes over. Neither set of
@@ -107,8 +107,11 @@ self.addEventListener('fetch', (event) => {
 })
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'prepare-games') {
-    // A slow scene or sound download shouldn't prevent offline startup.
-    event.waitUntil(save(shared).catch(() => {}))
+    // Don't queue unrelated scenes ahead of the active game or update checks.
+    const assets = event.data.bookOnly
+      ? shared.filter((file) => file.startsWith('art/learn/'))
+      : shared
+    event.waitUntil(save(assets, undefined, 1).catch(() => {}))
     return
   }
   if (event.data?.type === 'seen-page') {

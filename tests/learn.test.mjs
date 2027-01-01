@@ -100,7 +100,16 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
   const soft = 'art/learn/audio/soft/apple.mp3',
     baby = 'art/learn/audio/baby/apple.mp3',
     effect = 'art/learn/audio/effects/cat.mp3'
-  const manifest = ['index.html', 'art/learn/garden.webp', soft, baby, effect, fruit, real]
+  const manifest = [
+    'index.html',
+    'art/learn/garden.webp',
+    'art/reef.webp',
+    soft,
+    baby,
+    effect,
+    fruit,
+    real,
+  ]
   let activated = false
   let stale = true
   const digest = (file) =>
@@ -150,11 +159,17 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     calls,
     manifest.slice(0, 1).map((s) => scope + s),
   )
-  handlers.message({ data: { type: 'prepare-games' }, waitUntil })
+  handlers.message({ data: { type: 'prepare-games', bookOnly: true }, waitUntil })
   await task
   assert.deepEqual(
     calls,
     manifest.slice(0, 2).map((s) => scope + s),
+  )
+  handlers.message({ data: { type: 'prepare-games' }, waitUntil })
+  await task
+  assert.deepEqual(
+    calls,
+    manifest.slice(0, 3).map((s) => scope + s),
   )
   const messages = []
   handlers.message({
@@ -172,7 +187,7 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
   for (const path of ['', '#learn', '?v=1#learn', 'index.html'])
     assert.equal(await load(path), scope + 'index.html')
   assert.equal(await load(real), scope + real)
-  assert.equal(calls.length, 5)
+  assert.equal(calls.length, 6)
   assert.ok(!calls.includes(scope + soft))
   assert.ok(calls.includes(scope + effect))
   for (const [range, status, content] of [
@@ -188,10 +203,10 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     assert.equal(response.status, status)
     assert.equal(await response.text(), content)
   }
-  assert.equal(calls.length, 5)
-  await load(fruit)
-  await load(fruit)
   assert.equal(calls.length, 6)
+  await load(fruit)
+  await load(fruit)
+  assert.equal(calls.length, 7)
   for (const voice of ['mandarin', 'soft']) {
     handlers.message({
       data: { type: 'save-pictures', real: false, voice },
@@ -201,5 +216,5 @@ test('offline shell serves deep links in a subdirectory and saves only the selec
     await task
     assert.equal(calls.includes(scope + soft), voice === 'soft')
   }
-  assert.equal(calls.length, 7)
+  assert.equal(calls.length, 8)
 })

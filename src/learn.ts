@@ -1,6 +1,6 @@
 import { categories, pageSize, pictures, type Category, type Picture } from './picture-book'
 import { narrator } from './learn-audio'
-import type { Voice } from './learn-clips'
+import { isChildVoice, type Voice } from './learn-clips'
 import styles from './learn.css?inline'
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement
@@ -34,7 +34,7 @@ export function learnOptions(audio: HTMLInputElement) {
   const canSpeak = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance)
   const speaker = document.querySelector<HTMLSelectElement>('#speaker')!
   const voice = narrator(
-    savedVoice === 'baby' ? 'baby' : savedVoice === 'soft' || !canSpeak ? 'soft' : 'mandarin',
+    savedVoice === 'soft' || (savedVoice === 'mandarin' && canSpeak) ? savedVoice : 'baby',
     () => speaker.value,
   )
   const choices = document.querySelectorAll<HTMLButtonElement>('[data-voice]')
@@ -48,24 +48,43 @@ export function learnOptions(audio: HTMLInputElement) {
   const previewLabel = preview.querySelector('span')!
   const voiceInfo = document.getElementById('voice-info')!
   let previewing = false
+  const speakerKey = () => (voice.selected === 'mandarin' ? 'speaker' : 'speaker.' + voice.selected)
   function listSpeakers() {
     const list = voice.voices()
-    speaker.hidden = voice.selected !== 'mandarin' || list.length < 2
+    const preferred = saved(speakerKey())
+    const current = list.find((v) => (v.voiceURI || v.name) === preferred) ?? list[0]
+    if (!previewing) {
+      if (!audio.checked) voiceInfo.textContent = '开启游戏音效后可以试听。'
+      else if (!canSpeak) voiceInfo.textContent = '浏览器不支持系统朗读，使用旧版配音。'
+      else if (voice.selected === 'baby')
+        voiceInfo.textContent = isChildVoice(current)
+          ? '正在使用普通话童声。'
+          : '用设备普通话模拟宝宝音。'
+      else voiceInfo.textContent = '离线朗读需安装本地普通话语音。'
+    }
+    speaker.hidden = !canSpeak || list.length < 2
+    speaker.replaceChildren()
     if (speaker.hidden) return
     const shortName = (v: SpeechSynthesisVoice) =>
       v.name.replace(/^Microsoft /, '').replace(/ - Chinese .*/i, '')
-    const preferred = saved('speaker')
-    speaker.replaceChildren(new Option('自动 · ' + shortName(list[0]), ''))
+    speaker.add(new Option('自动 · ' + shortName(list[0]), ''))
     for (const v of list) {
       const id = v.voiceURI || v.name
+      const type = isChildVoice(v) ? '童声 · ' : ''
       speaker.add(
-        new Option(shortName(v) + (v.localService ? '' : '（联网）'), id, false, id === preferred),
+        new Option(
+          type + shortName(v) + (v.localService ? '' : '（联网）'),
+          id,
+          false,
+          id === preferred,
+        ),
       )
     }
   }
   speaker.onchange = () => {
-    remember('speaker', speaker.value)
-    stopPreview()
+    remember(speakerKey(), speaker.value)
+    if (previewing) stopPreview()
+    else listSpeakers()
   }
   window.speechSynthesis?.addEventListener?.('voiceschanged', listSpeakers)
   window.addEventListener('online', listSpeakers)
@@ -74,13 +93,6 @@ export function learnOptions(audio: HTMLInputElement) {
     if (!audio.checked && previewing) return stopPreview()
     listSpeakers()
     preview.disabled = !audio.checked
-    if (!audio.checked) voiceInfo.textContent = '开启游戏音效后可以试听。'
-    else if (!canSpeak) voiceInfo.textContent = '浏览器不支持朗读，仅播放预制配音。'
-    else
-      voiceInfo.textContent =
-        voice.selected === 'mandarin'
-          ? '离线朗读需安装本地普通话语音。'
-          : '未配音的内容使用设备普通话朗读。'
     choices.forEach((button) =>
       button.setAttribute('aria-pressed', String(button.dataset.voice === voice.selected)),
     )
@@ -107,9 +119,9 @@ export function learnOptions(audio: HTMLInputElement) {
   const status = () => {
     info.textContent = cache.hidden
       ? ''
-      : voice.selected === 'mandarin'
-        ? '离线保存所选画风和动物音效。'
-        : '离线保存所选画风、配音和动物音效。'
+      : voice.pack
+        ? '离线保存所选画风、配音和动物音效。'
+        : '保存图卡和动物音效，朗读用设备语音。'
     cache.textContent = options.real.checked ? '缓存全部实物图' : '缓存全部插画'
   }
   choices.forEach((button) => {
@@ -145,7 +157,9 @@ export function learnOptions(audio: HTMLInputElement) {
       cache.disabled = options.real.disabled = false
       lockChoices(false)
       info.textContent = success
-        ? '全部图卡和所选声音已缓存，可离线打开。'
+        ? voice.pack
+          ? '全部图卡和所选声音已缓存，可离线打开。'
+          : '图卡和动物音效已缓存，可离线打开。'
         : '未能缓存全部图卡，请联网后重试。'
     }
     const reset = () => {
@@ -166,7 +180,7 @@ export function learnOptions(audio: HTMLInputElement) {
     try {
       const registration = await navigator.serviceWorker.ready
       registration.active?.postMessage(
-        { type: 'save-pictures', real: options.real.checked, voice: voice.selected },
+        { type: 'save-pictures', real: options.real.checked, voice: voice.pack },
         [channel.port2],
       )
     } catch {

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { createHash, webcrypto } from 'node:crypto'
 import { pictures, pageSize } from '../src/picture-book.ts'
-import { clips, recording, mandarinVoices } from '../src/learn-clips.ts'
+import { clips, recording, recordingPack, mandarinVoices, delivery } from '../src/learn-clips.ts'
 
 test('each picture has a fact, matching art in both styles and an effect for each animal', () => {
   const names = new Set()
@@ -68,6 +68,22 @@ test('Mandarin prefers natural mainland voices and works offline without a netwo
     mandarinVoices(voices, false).map((v) => v.name),
     ['Ting-Ting', 'Huihui'],
   )
+})
+
+test('all modes use native Mandarin instead of the old recordings when speech is available', () => {
+  for (const voice of ['mandarin', 'soft', 'baby'])
+    assert.equal(recordingPack(voice, true), undefined)
+  assert.equal(recordingPack('soft', false), 'soft')
+  assert.equal(recordingPack('baby', false), 'baby')
+  const child = { name: 'Microsoft Xiaoyou Online (Natural)', lang: 'zh-CN', localService: false }
+  const narrator = { name: 'Tingting (Enhanced)', lang: 'zh-Hans-CN', localService: true }
+  const list = [narrator, { ...child, lang: 'en-US' }, { ...child, lang: 'zh-HK' }, child]
+  assert.deepEqual(mandarinVoices(list, true, 'baby'), [child, narrator])
+  assert.deepEqual(mandarinVoices(list, true, 'soft'), [narrator, child])
+  assert.deepEqual(mandarinVoices(list, false, 'baby'), [narrator])
+  assert.equal(delivery('baby', child).pitch, 1)
+  assert.ok(delivery('baby', narrator).pitch > 1)
+  assert.equal(delivery('soft', narrator).pitch, 1)
 })
 
 test('offline shell serves deep links in a subdirectory and saves only the selected style', async () => {

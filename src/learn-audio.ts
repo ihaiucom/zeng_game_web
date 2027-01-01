@@ -1,4 +1,4 @@
-import { mandarinVoices, recording, type Voice } from './learn-clips'
+import { delivery, mandarinVoices, recording, recordingPack, type Voice } from './learn-clips'
 import type { Picture } from './picture-book'
 
 type State = 'name' | 'loading' | 'effect' | 'fact' | 'silent' | 'end'
@@ -10,7 +10,8 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
   let selected = initial
   const player = new Audio()
   const synth = window.speechSynthesis
-  const voices = () => mandarinVoices(synth?.getVoices() ?? [], navigator.onLine)
+  const canSpeak = Boolean(synth && window.SpeechSynthesisUtterance)
+  const voices = () => mandarinVoices(synth?.getVoices() ?? [], navigator.onLine, selected)
 
   function stop() {
     current?.abort()
@@ -23,10 +24,8 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
   }
 
   function prepare(items: Picture[]) {
-    // Warm up only the first words on the visible page, never both voice packs.
-    voices()
-    if (!import.meta.env.PROD || !('serviceWorker' in navigator) || selected === 'mandarin') return
-    const voice = selected
+    const voice = recordingPack(selected, canSpeak)
+    if (!voice || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
     void navigator.serviceWorker.ready.then((reg) => {
       if (selected !== voice) return
       for (const item of items) {
@@ -46,6 +45,12 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
     stop()
     const signal = (current = new AbortController()).signal
     const voice = selected
+    const pack = recordingPack(voice, canSpeak)
+    // Use the same mainland voice for the name, repeats and explanation, even
+    // if the device reports a different voice list midway through playback.
+    const available = voices()
+    const chosen = selectedSpeaker()
+    let speaker = available.find((v) => (v.voiceURI || v.name) === chosen) ?? available[0]
     function play(file: string, speed = 1) {
       return new Promise<boolean>((resolve) => {
         if (signal.aborted) return resolve(false)
@@ -88,8 +93,9 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
       const message = new SpeechSynthesisUtterance(text)
       message.lang = 'zh-CN'
       if (speaker) message.voice = speaker
-      message.rate = voice === 'soft' ? 0.9 : 0.95
-      message.pitch = voice === 'baby' ? 1.38 : voice === 'soft' ? 1.06 : 1
+      const profile = delivery(voice, speaker)
+      message.rate = profile.rate
+      message.pitch = profile.pitch
       return new Promise<boolean>((resolve) => {
         const timeout = window.setTimeout(cancel, 16000)
         function finish(ok: boolean) {
@@ -115,28 +121,23 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
     }
 
     async function device(text: string) {
-      const available = voices()
-      const chosen = voice === 'mandarin' && selectedSpeaker()
-      const first =
-        (chosen && available.find((v) => (v.voiceURI || v.name) === chosen)) || available[0]
-      if (await speak(text, first)) return true
-      const local = available.find((v) => v !== first && v.localService)
-      return local ? speak(text, local) : false
+      if (await speak(text, speaker)) return true
+      const local = available.find((v) => v !== speaker && v.localService)
+      if (!local || signal.aborted) return false
+      speaker = local
+      return speak(text, speaker)
     }
 
     async function names() {
       const count = repeat ? 3 : 1
+      if (!pack) {
+        // Let the Mandarin engine phrase this as one utterance.
+        return device(Array(count).fill(item.name).join('，') + '。')
+      }
       for (let i = 0; i < count; i++) {
         if (signal.aborted) return false
-        const file = recording(voice, item.name, i)
-        if (!file || !(await play(file, [1, 1.035, 0.97][i]))) {
-          // A single utterance preserves Mandarin tones and natural phrasing.
-          return device(
-            Array(count - i)
-              .fill(item.name)
-              .join('，') + '。',
-          )
-        }
+        const file = recording(pack, item.name, i)
+        if (!file || !(await play(file, [1, 1.035, 0.97][i]))) return false
         if (i + 1 < count) await new Promise((resolve) => window.setTimeout(resolve, i ? 220 : 150))
       }
       return true
@@ -153,9 +154,9 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
       if (signal.aborted) return
       if (details) {
         update('fact')
-        const file = recording(voice, item.name, 'fact')
-        const fact = (file && (await play(file))) || (await device(item.fact))
-        spoken = spoken && fact
+        const file = pack && recording(pack, item.name, 'fact')
+        const fact = pack ? file && (await play(file)) : await device(item.fact)
+        spoken = spoken && Boolean(fact)
       }
       if (!signal.aborted) update(spoken ? 'end' : 'silent')
     }
@@ -167,6 +168,9 @@ export function narrator(initial: Voice, selectedSpeaker: () => string) {
     stop,
     prepare,
     select,
+    get pack() {
+      return recordingPack(selected, canSpeak)
+    },
     get selected() {
       return selected
     },

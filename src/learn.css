@@ -160,6 +160,9 @@
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
 }
+:is(.book-bar, .book-play, .movie-stage) button {
+  touch-action: none;
+}
 .book-bar {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

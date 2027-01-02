@@ -8,6 +8,7 @@ import {
   type Picture,
 } from './picture-book'
 import { narrator } from './learn-audio'
+import { allowTapDrift } from './learn-touch'
 import { isChildVoice, referenceName, speakerLabel, type Voice } from './learn-clips'
 import styles from './learn.css?inline'
 
@@ -328,6 +329,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
   const back = el<HTMLButtonElement>('.movie-return')
   let movieIndex = 0
   const player = animalPlayer(screen, movie, message)
+  const cancelTap = allowTapDrift(root)
   const voice = options.voice
   let category: Category = 'fruit'
   const pages = { fruit: 0, veg: 0, animal: 0 }
@@ -341,6 +343,7 @@ export function pictureGame(options: Options, sound: () => boolean) {
   let selected: HTMLElement | undefined
   let resetPose = 0
   function pause() {
+    cancelTap()
     voice.stop()
     if (!stage.hidden) {
       player.stop()

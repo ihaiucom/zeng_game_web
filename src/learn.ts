@@ -9,7 +9,7 @@ import {
 } from './picture-book'
 import { narrator } from './learn-audio'
 import { allowTapDrift } from './learn-touch'
-import { isChildVoice, referenceName, speakerLabel, type Voice } from './learn-clips'
+import { initialVoice, isChildVoice, referenceName, speakerLabel, type Voice } from './learn-clips'
 import styles from './learn.css?inline'
 
 const input = (id: string) => document.getElementById(id) as HTMLInputElement
@@ -46,13 +46,9 @@ export function learnOptions(audio: HTMLInputElement) {
   }
   const cache = document.querySelector<HTMLButtonElement>('#save-style')!
   const info = document.getElementById('save-info')!
-  const savedVoice = saved('voice')
   const canSpeak = Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance)
   const speaker = document.querySelector<HTMLSelectElement>('#speaker')!
-  const voice = narrator(
-    savedVoice === 'soft' || (savedVoice === 'mandarin' && canSpeak) ? savedVoice : 'baby',
-    () => speaker.value,
-  )
+  const voice = narrator(initialVoice(saved('voice'), canSpeak), () => speaker.value)
   const choices = document.querySelectorAll<HTMLButtonElement>('[data-voice]')
   function lockChoices(saving: boolean) {
     choices.forEach((button) => {

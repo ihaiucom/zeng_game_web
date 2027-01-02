@@ -1,5 +1,10 @@
 export type Voice = 'mandarin' | 'soft' | 'baby'
 
+export function initialVoice(saved: string | null, canSpeak: boolean): Voice {
+  if (saved === 'soft' || saved === 'baby') return saved
+  return canSpeak ? 'mandarin' : 'baby'
+}
+
 // A single-word audition. The three readings have their own timing and melody.
 export function appleSample(voice: Voice, name: string, repeat: boolean) {
   if (voice === 'baby' && name === '苹果')

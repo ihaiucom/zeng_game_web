@@ -8,6 +8,7 @@ import { names as scenes } from '../src/animal-scenes.js'
 import {
   appleSample,
   clips,
+  initialVoice,
   recording,
   recordingPack,
   mandarinVoices,
@@ -112,6 +113,15 @@ test('each animal has separate silent fast-start videos for both styles and a so
   assert.deepEqual([...ids], scenes)
   assert.equal(hashes.size, 2 * pictures.animal.length)
   for (const card of [...pictures.fruit, ...pictures.veg]) assert.equal(card.movie, undefined)
+})
+
+test('default to standard Mandarin while preserving saved voices and the no-speech fallback', () => {
+  assert.equal(initialVoice(null, true), 'mandarin')
+  assert.equal(initialVoice('unknown', true), 'mandarin')
+  for (const voice of ['mandarin', 'soft', 'baby']) assert.equal(initialVoice(voice, true), voice)
+  assert.equal(initialVoice(null, false), 'baby')
+  assert.equal(initialVoice('mandarin', false), 'baby')
+  assert.equal(initialVoice('soft', false), 'soft')
 })
 
 test('only the baby voice on the apple card uses the offline audition', () => {
